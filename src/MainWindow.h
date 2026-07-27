@@ -71,7 +71,11 @@ private:
 			int32			_ActiveCamera() const;
 			bool			_OnKeyDown(BMessage* msg);
 			void			_ExportCurrentClip();
+			void			_ExportEvent();
 			void			_StartExport(const char* outPath);
+			BString			_BuildExportCommand(const Event& ev,
+								int32 clipIndex, const char* out,
+								const char* logPath) const;
 			void			_SaveSnapshot();
 			void			_OpenFolderDialog();
 			void			_SetRoot(const char* path);
@@ -90,6 +94,7 @@ private:
 			BMessageRunner*		fSearchDebounce;
 			int32				fExportEvent;	// clip captured when panel opens
 			int32				fExportClip;
+			bool				fExportWholeEvent;
 			BMenuBar*			fMenuBar;
 			BString				fRoot;
 			std::vector<Event>	fEvents;

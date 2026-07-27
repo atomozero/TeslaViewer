@@ -67,6 +67,7 @@ MainWindow::MainWindow(const char* root)
 	fSearchDebounce(NULL),
 	fExportEvent(-1),
 	fExportClip(-1),
+	fExportWholeEvent(false),
 	fMenuBar(NULL),
 	fCurrentEvent(-1),
 	fCurrentClip(-1),
@@ -186,6 +187,8 @@ MainWindow::_BuildUI()
 		new BMessage(kMsgSnapshot)));
 	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Export 4-up..."),
 		new BMessage(kMsgExport)));
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Export whole event..."),
+		new BMessage(kMsgExportEvent)));
 	fileMenu->AddSeparatorItem();
 	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Keyboard shortcuts..."),
 		new BMessage(kMsgShortcuts)));
@@ -1199,6 +1202,62 @@ ExportThread(void* data)
 }
 
 
+BString
+MainWindow::_BuildExportCommand(const Event& ev, int32 clipIndex,
+	const char* out, const char* logPath) const
+{
+	// libx264 is not available on Haiku's stock ffmpeg; mpeg4 is always
+	// present, plays in any .mp4 player and is decoded by Haiku's Media
+	// Kit. We redirect stderr to a log so failures are diagnosable.
+	BString cmd;
+	cmd << "ffmpeg -y";
+
+	if (clipIndex >= 0) {
+		// Single 1-minute clip: scale the 4 cameras and mosaic them.
+		const Clip& c = ev.clips[clipIndex];
+		cmd << " -i '" << c.path[CAM_FRONT] << "'";
+		cmd << " -i '" << c.path[CAM_BACK]  << "'";
+		cmd << " -i '" << c.path[CAM_LEFT]  << "'";
+		cmd << " -i '" << c.path[CAM_RIGHT] << "'";
+		cmd << " -filter_complex "
+			   "'[0:v]scale=640:480[a];"
+			   "[1:v]scale=640:480[b];"
+			   "[2:v]scale=640:480[c];"
+			   "[3:v]scale=640:480[d];"
+			   "[a][b]hstack[t];"
+			   "[c][d]hstack[bo];"
+			   "[t][bo]vstack[v]'";
+	} else {
+		// Whole event: feed every clip of every camera, concat each
+		// camera's clips into one continuous stream, then mosaic. Input
+		// index for clip ci, camera cam is (ci * CAM_COUNT + cam).
+		size_t n = ev.clips.size();
+		for (size_t ci = 0; ci < n; ci++) {
+			for (int cam = 0; cam < CAM_COUNT; cam++)
+				cmd << " -i '" << ev.clips[ci].path[cam] << "'";
+		}
+
+		const char* concatOut[CAM_COUNT] = { "cf", "cb", "cl", "cr" };
+		BString fc = "'";
+		for (int cam = 0; cam < CAM_COUNT; cam++) {
+			for (size_t ci = 0; ci < n; ci++)
+				fc << "[" << (int)(ci * CAM_COUNT + cam) << ":v]";
+			fc << "concat=n=" << (int)n << ":v=1:a=0["
+				<< concatOut[cam] << "];";
+		}
+		fc << "[cf]scale=640:480[a];[cb]scale=640:480[b];";
+		fc << "[cl]scale=640:480[c];[cr]scale=640:480[d];";
+		fc << "[a][b]hstack[t];[c][d]hstack[bo];[t][bo]vstack[v]'";
+		cmd << " -filter_complex " << fc;
+	}
+
+	cmd << " -map '[v]' -c:v mpeg4 -q:v 5 ";
+	cmd << "'" << out << "'";
+	cmd << " >'" << logPath << "' 2>&1";
+	return cmd;
+}
+
+
 void
 MainWindow::_ExportCurrentClip()
 {
@@ -1228,6 +1287,7 @@ MainWindow::_ExportCurrentClip()
 	// on the (often read-only) Tesla USB drive being writable.
 	fExportEvent = fCurrentEvent;
 	fExportClip = fCurrentClip;
+	fExportWholeEvent = false;
 
 	if (fExportPanel == NULL) {
 		BMessenger me(this);
@@ -1248,39 +1308,75 @@ MainWindow::_ExportCurrentClip()
 
 
 void
+MainWindow::_ExportEvent()
+{
+	if (fCurrentEvent < 0) return;
+	const Event& ev = fEvents[fCurrentEvent];
+	if (ev.clips.empty()) return;
+
+	// Every clip must have all four cameras for the concat mosaic to line
+	// up; bail with a clear message otherwise.
+	for (size_t ci = 0; ci < ev.clips.size(); ci++) {
+		for (int i = 0; i < CAM_COUNT; i++) {
+			if (ev.clips[ci].path[i].IsEmpty()) {
+				(new BAlert(B_TRANSLATE("Export"),
+					B_TRANSLATE("Some clips in this event are missing a "
+						"camera; cannot export the whole event."),
+					B_TRANSLATE("OK")))->Go();
+				return;
+			}
+		}
+	}
+
+	if (!HasFfmpeg()) {
+		(new BAlert(B_TRANSLATE("Export"),
+			B_TRANSLATE("ffmpeg was not found on your system.\n\n"
+			"Install the 'ffmpeg6' package from HaikuDepot to enable "
+			"the 4-up MP4 export."),
+			B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+			B_WARNING_ALERT))->Go();
+		return;
+	}
+
+	fExportEvent = fCurrentEvent;
+	fExportClip = -1;
+	fExportWholeEvent = true;
+
+	if (fExportPanel == NULL) {
+		BMessenger me(this);
+		fExportPanel = new BFilePanel(B_SAVE_PANEL, &me, NULL, 0, false,
+			new BMessage(kMsgExportSave));
+	}
+	BPath desktop;
+	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK) {
+		entry_ref ref;
+		if (get_ref_for_path(desktop.Path(), &ref) == B_OK)
+			fExportPanel->SetPanelDirectory(&ref);
+	}
+	BString defName;
+	defName << "4up_event_" << ev.folderName << ".mp4";
+	fExportPanel->SetSaveText(defName.String());
+	fExportPanel->Show();
+}
+
+
+void
 MainWindow::_StartExport(const char* outPath)
 {
-	if (fExportEvent < 0 || fExportClip < 0
-		|| (size_t)fExportEvent >= fEvents.size())
+	if (fExportEvent < 0 || (size_t)fExportEvent >= fEvents.size())
 		return;
 	const Event& ev = fEvents[fExportEvent];
-	if ((size_t)fExportClip >= ev.clips.size()) return;
-	const Clip& c = ev.clips[fExportClip];
+	int32 clipIndex = fExportWholeEvent ? -1 : fExportClip;
+	if (!fExportWholeEvent
+		&& (clipIndex < 0 || (size_t)clipIndex >= ev.clips.size()))
+		return;
 
 	BString out(outPath);
 	BString logPath(outPath);
 	logPath << ".log";
 
-	// libx264 is not available on Haiku's stock ffmpeg; mpeg4 is always
-	// present, plays in any .mp4 player and is decoded by Haiku's Media
-	// Kit. We also redirect stderr to a log so failures are diagnosable.
-	BString cmd;
-	cmd << "ffmpeg -y";
-	cmd << " -i '" << c.path[CAM_FRONT] << "'";
-	cmd << " -i '" << c.path[CAM_BACK]  << "'";
-	cmd << " -i '" << c.path[CAM_LEFT]  << "'";
-	cmd << " -i '" << c.path[CAM_RIGHT] << "'";
-	cmd << " -filter_complex "
-		   "'[0:v]scale=640:480[a];"
-		   "[1:v]scale=640:480[b];"
-		   "[2:v]scale=640:480[c];"
-		   "[3:v]scale=640:480[d];"
-		   "[a][b]hstack[t];"
-		   "[c][d]hstack[bo];"
-		   "[t][bo]vstack[v]'";
-	cmd << " -map '[v]' -c:v mpeg4 -q:v 5 ";
-	cmd << "'" << out << "'";
-	cmd << " >'" << logPath << "' 2>&1";
+	BString cmd = _BuildExportCommand(ev, clipIndex, out.String(),
+		logPath.String());
 
 	ExportJob* job = new ExportJob;
 	job->target = BMessenger(this);
@@ -1361,6 +1457,10 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgExport:
 			_ExportCurrentClip();
+			break;
+
+		case kMsgExportEvent:
+			_ExportEvent();
 			break;
 
 		case kMsgExportSave:
