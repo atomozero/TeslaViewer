@@ -4,19 +4,24 @@
 #include "Messages.h"
 
 #include <Button.h>
+#include <Catalog.h>
 #include <LayoutBuilder.h>
+
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "MapWindow"
 
 
 MapWindow::MapWindow(const std::vector<Event>* events,
 		BMessenger eventSelectedTarget)
 	:
-	BWindow(BRect(100, 100, 900, 700), "Event map",
+	BWindow(BRect(100, 100, 900, 700), B_TRANSLATE("Event map"),
 		B_TITLED_WINDOW, B_AUTO_UPDATE_SIZE_LIMITS),
 	fHasCloseNotify(false)
 {
 	fMap = new MapView("map", events, eventSelectedTarget);
 
-	BButton* fitBtn = new BButton("fit", "Fit all",
+	BButton* fitBtn = new BButton("fit", B_TRANSLATE("Fit all"),
 		new BMessage('fitA'));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)

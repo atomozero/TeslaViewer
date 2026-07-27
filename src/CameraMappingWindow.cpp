@@ -5,6 +5,7 @@
 #include "Settings.h"
 
 #include <Button.h>
+#include <Catalog.h>
 #include <GroupLayout.h>
 #include <LayoutBuilder.h>
 #include <Menu.h>
@@ -16,6 +17,10 @@
 #include <cstdio>
 
 
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "CameraMappingWindow"
+
+
 static const uint32 kMsgOK     = 'OK_M';
 static const uint32 kMsgCancel = 'CncM';
 
@@ -23,7 +28,7 @@ static const uint32 kMsgCancel = 'CncM';
 CameraMappingWindow::CameraMappingWindow(BMessenger target,
 		Settings* settings, const std::vector<int32>& detectedIds)
 	:
-	BWindow(BRect(200, 200, 540, 440), "Camera mapping",
+	BWindow(BRect(200, 200, 540, 440), B_TRANSLATE("Camera mapping"),
 		B_TITLED_WINDOW,
 		B_NOT_RESIZABLE | B_NOT_ZOOMABLE
 		| B_AUTO_UPDATE_SIZE_LIMITS),
@@ -35,12 +40,12 @@ CameraMappingWindow::CameraMappingWindow(BMessenger target,
 	root.SetInsets(B_USE_WINDOW_INSETS);
 
 	BStringView* hint = new BStringView("hint",
-		"Pick which physical camera each Tesla id maps to.");
+		B_TRANSLATE("Pick which physical camera each Tesla id maps to."));
 	root.Add(hint);
 
 	if (fIds.empty()) {
 		root.Add(new BStringView("none",
-			"No events loaded. Rescan first."));
+			B_TRANSLATE("No events loaded. Rescan first.")));
 	}
 
 	for (size_t i = 0; i < fIds.size(); i++) {
@@ -48,20 +53,23 @@ CameraMappingWindow::CameraMappingWindow(BMessenger target,
 		menu->SetRadioMode(true);
 		menu->SetLabelFromMarked(true);
 
-		const char* names[] = {"Unknown",
-			"Front", "Back", "Left repeater", "Right repeater"};
+		const char* names[] = {B_TRANSLATE_MARK("Unknown"),
+			B_TRANSLATE_MARK("Front"), B_TRANSLATE_MARK("Back"),
+			B_TRANSLATE_MARK("Left repeater"),
+			B_TRANSLATE_MARK("Right repeater")};
 		int32 values[]  = {-1, CAM_FRONT, CAM_BACK, CAM_LEFT, CAM_RIGHT};
 		int32 current = fSettings->CameraToGrid(fIds[i]);
 		for (size_t k = 0; k < sizeof(values) / sizeof(values[0]); k++) {
 			BMessage* m = new BMessage('iSel');
 			m->AddInt32("grid", values[k]);
-			BMenuItem* it = new BMenuItem(names[k], m);
+			BMenuItem* it = new BMenuItem(B_TRANSLATE(names[k]), m);
 			if (values[k] == current) it->SetMarked(true);
 			menu->AddItem(it);
 		}
 
 		char label[32];
-		snprintf(label, sizeof(label), "Camera id %d:", (int)fIds[i]);
+		snprintf(label, sizeof(label), B_TRANSLATE("Camera id %d:"),
+			(int)fIds[i]);
 		BMenuField* field = new BMenuField("cam", label, menu);
 		fMenus.push_back(menu);
 		root.Add(field);
@@ -70,8 +78,9 @@ CameraMappingWindow::CameraMappingWindow(BMessenger target,
 	root.AddGlue();
 	root.AddGroup(B_HORIZONTAL)
 		.AddGlue()
-		.Add(new BButton("cancel", "Cancel", new BMessage(kMsgCancel)))
-		.Add(new BButton("ok", "Apply", new BMessage(kMsgOK)))
+		.Add(new BButton("cancel", B_TRANSLATE("Cancel"),
+			new BMessage(kMsgCancel)))
+		.Add(new BButton("ok", B_TRANSLATE("Apply"), new BMessage(kMsgOK)))
 	.End();
 }
 
