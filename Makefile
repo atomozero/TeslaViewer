@@ -33,4 +33,11 @@ clean:
 run: $(NAME)
 	./$(NAME)
 
-.PHONY: all clean run
+# Unit tests for the parsing / timeline logic (no GUI, links libbe only).
+TESTBIN = $(OBJDIR)/test_event
+test: | $(OBJDIR)
+	$(CXX) $(CXXFLAGS) tests/test_event.cpp $(SRCDIR)/Event.cpp \
+		-o $(TESTBIN) -lbe -lroot
+	$(TESTBIN)
+
+.PHONY: all clean run test

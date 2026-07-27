@@ -67,6 +67,7 @@ private:
 			void			_UpdateTimeLabel();
 			void			_UpdateSliderFromPosition();
 			void			_SetActiveCamera(int32 cam);
+			int32			_ActiveCamera() const;
 			bool			_OnKeyDown(BMessage* msg);
 			void			_ExportCurrentClip();
 			void			_StartExport(const char* outPath);

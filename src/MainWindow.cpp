@@ -289,7 +289,7 @@ MainWindow::_BuildUI()
 	const float speeds[] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f};
 	for (size_t i = 0; i < sizeof(speeds) / sizeof(speeds[0]); i++) {
 		char buf[16];
-		sprintf(buf, "%gx", speeds[i]);
+		snprintf(buf, sizeof(buf), "%gx", speeds[i]);
 		BMessage* m = new BMessage(kMsgSpeedChanged);
 		m->AddFloat("speed", speeds[i]);
 		BMenuItem* it = new BMenuItem(buf, m);
@@ -957,6 +957,17 @@ MainWindow::_SetActiveCamera(int32 cam)
 }
 
 
+int32
+MainWindow::_ActiveCamera() const
+{
+	for (int i = 0; i < CAM_COUNT; i++) {
+		if (fCamView[i] != NULL && fCamView[i]->IsActive())
+			return i;
+	}
+	return CAM_FRONT;
+}
+
+
 bool
 MainWindow::_OnKeyDown(BMessage* msg)
 {
@@ -984,7 +995,7 @@ MainWindow::_OnKeyDown(BMessage* msg)
 			return true;
 
 		case 'f': case 'F':
-			ToggleFullscreen(fFocusedCam >= 0 ? fFocusedCam : CAM_FRONT);
+			ToggleFullscreen(fFocusedCam >= 0 ? fFocusedCam : _ActiveCamera());
 			return true;
 
 		case '1': case '2': case '3': case '4':
