@@ -10,6 +10,14 @@ If TeslaViewer for Haiku saves you time, consider supporting development: [![Buy
 
 ![TeslaViewer v1.1](screenshots/TeslaViewer_V.1.1.png)
 
+## New in 1.1.1
+
+* The playback slider now sits on its own row, spanning the full width of the
+  two side-by-side cameras
+* The event list is drawn as a table with alternating white / grey rows
+* The About window reads its version straight from the app resource, so it is
+  always in sync with the build
+
 ## New in 1.1.0
 
 * Refreshed interface: a hero header with the app icon, a live status line

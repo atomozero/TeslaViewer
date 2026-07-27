@@ -3,13 +3,16 @@
 #include "ClickableStringView.h"
 #include "HeaderView.h"
 
+#include <AppFileInfo.h>
 #include <Application.h>
 #include <Button.h>
 #include <Catalog.h>
+#include <File.h>
 #include <LayoutBuilder.h>
 #include <Message.h>
 #include <Roster.h>
 #include <SeparatorView.h>
+#include <String.h>
 #include <StringView.h>
 
 
@@ -23,6 +26,30 @@ static const uint32 kMsgOpenLink = 'olnk';
 static const char* kProjectUrl = "https://github.com/atomozero/TeslaViewer";
 
 
+// Builds the "Version X.Y.Z  ·  for Haiku" subtitle from the app_version
+// resource so the About box always reflects the built binary, with no
+// hard-coded version number to keep in sync at each release.
+static BString
+AppVersionText()
+{
+	BString text;
+	app_info info;
+	version_info vi;
+	if (be_app != NULL && be_app->GetAppInfo(&info) == B_OK) {
+		BFile file(&info.ref, B_READ_ONLY);
+		BAppFileInfo appInfo(&file);
+		if (appInfo.GetVersionInfo(&vi, B_APP_VERSION_KIND) == B_OK) {
+			text.SetToFormat("%s %" B_PRIu32 ".%" B_PRIu32 ".%" B_PRIu32,
+				B_TRANSLATE("Version"), vi.major, vi.middle, vi.minor);
+		}
+	}
+	if (text.IsEmpty())
+		text = B_TRANSLATE("Version");
+	text << "  \xC2\xB7  " << B_TRANSLATE("for Haiku");
+	return text;
+}
+
+
 AboutWindow::AboutWindow()
 	:
 	BWindow(BRect(0, 0, 440, 320), B_TRANSLATE("About TeslaViewer"),
@@ -31,7 +58,7 @@ AboutWindow::AboutWindow()
 {
 	// Hero banner: bigger icon, app name and version, no status dot.
 	HeaderView* hero = new HeaderView("TeslaViewer", 96, 64, 22);
-	hero->SetSubtitle(B_TRANSLATE("Version 1.1.0  \xC2\xB7  for Haiku"));
+	hero->SetSubtitle(AppVersionText().String());
 	hero->SetShowDot(false);
 
 	BStringView* tagline = new BStringView("tagline",
