@@ -62,6 +62,7 @@ private:
 			void			_SetActiveCamera(int32 cam);
 			bool			_OnKeyDown(BMessage* msg);
 			void			_ExportCurrentClip();
+			void			_StartExport(const char* outPath);
 			void			_SaveSnapshot();
 			void			_OpenFolderDialog();
 			void			_SetRoot(const char* path);
@@ -76,6 +77,9 @@ private:
 private:
 			Settings			fSettings;
 			BFilePanel*			fFolderPanel;
+			BFilePanel*			fExportPanel;
+			int32				fExportEvent;	// clip captured when panel opens
+			int32				fExportClip;
 			BMenuBar*			fMenuBar;
 			BString				fRoot;
 			std::vector<Event>	fEvents;

@@ -21,7 +21,9 @@ enum {
 	kMsgDateFilterChanged= 'dtfl',
 	kMsgOpenMap          = 'omap',
 	kMsgMapClosed        = 'mclo',
-	kMsgAbout            = 'abou'
+	kMsgAbout            = 'abou',
+	kMsgExportSave       = 'exsv',	// B_SAVE_REQUESTED from the export panel
+	kMsgExportDone       = 'exdn'	// background ffmpeg job finished
 };
 
 #endif

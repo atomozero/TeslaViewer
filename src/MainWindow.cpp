@@ -22,6 +22,7 @@
 #include <Entry.h>
 #include <File.h>
 #include <FilePanel.h>
+#include <FindDirectory.h>
 #include <GridLayout.h>
 #include <GridLayoutBuilder.h>
 #include <GroupLayout.h>
@@ -33,6 +34,7 @@
 #include <OS.h>
 #include <MenuField.h>
 #include <MenuItem.h>
+#include <Notification.h>
 #include <Path.h>
 #include <ScrollView.h>
 #include <StringView.h>
@@ -54,6 +56,9 @@ MainWindow::MainWindow(const char* root)
 	BWindow(BRect(40, 40, 1200, 740), "Tesla Sentry Viewer",
 		B_TITLED_WINDOW, B_QUIT_ON_WINDOW_CLOSE | B_AUTO_UPDATE_SIZE_LIMITS),
 	fFolderPanel(NULL),
+	fExportPanel(NULL),
+	fExportEvent(-1),
+	fExportClip(-1),
 	fMenuBar(NULL),
 	fCurrentEvent(-1),
 	fCurrentClip(-1),
@@ -108,6 +113,7 @@ MainWindow::~MainWindow()
 {
 	delete fController;
 	delete fFolderPanel;
+	delete fExportPanel;
 }
 
 
@@ -733,34 +739,56 @@ MainWindow::_SaveSnapshot()
 	BString camName(CameraName((CameraId)cam));
 	camName.ReplaceAll(" ", "_");
 
-	BPath dir(fEvents[fCurrentEvent].folderPath.String());
-	BString path;
-	path << dir.Path() << "/snapshot_" << camName << "_" << wall << ".png";
+	BString fileName;
+	fileName << "snapshot_" << camName << "_" << wall << ".png";
 
-	// Clone the bitmap so BBitmapStream owns its own copy; the live
-	// bitmap stays attached to VideoView for ongoing decode.
-	BBitmap* copy = new BBitmap(src);
-	if (copy == NULL || !copy->IsValid()) {
-		delete copy;
-		fprintf(stderr, "Snapshot: clone failed\n");
-		return;
-	}
+	// Prefer the event folder, but fall back to the Desktop when it is not
+	// writable (Tesla USB drives are frequently mounted read-only).
+	std::vector<BString> dirs;
+	dirs.push_back(fEvents[fCurrentEvent].folderPath);
+	BPath desktop;
+	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK)
+		dirs.push_back(BString(desktop.Path()));
 
-	BBitmapStream stream(copy);
-	BFile outFile(path.String(),
-		B_CREATE_FILE | B_WRITE_ONLY | B_ERASE_FILE);
 	status_t s = B_ERROR;
-	if (outFile.InitCheck() == B_OK) {
-		BTranslatorRoster* roster = BTranslatorRoster::Default();
-		s = roster->Translate(&stream, NULL, NULL, &outFile,
-			B_PNG_FORMAT);
-	}
-	BBitmap* released = NULL;
-	stream.DetachBitmap(&released);
-	delete released;
+	BString savedPath;
+	for (size_t d = 0; d < dirs.size() && s != B_OK; d++) {
+		BString path;
+		path << dirs[d] << "/" << fileName;
 
-	fprintf(stderr, "Snapshot %s: %s\n",
-		s == B_OK ? "OK" : "FAIL", path.String());
+		// Clone the bitmap so BBitmapStream owns its own copy; the live
+		// bitmap stays attached to VideoView for ongoing decode.
+		BBitmap* copy = new BBitmap(src);
+		if (copy == NULL || !copy->IsValid()) {
+			delete copy;
+			continue;
+		}
+
+		BBitmapStream stream(copy);
+		BFile outFile(path.String(),
+			B_CREATE_FILE | B_WRITE_ONLY | B_ERASE_FILE);
+		if (outFile.InitCheck() == B_OK) {
+			BTranslatorRoster* roster = BTranslatorRoster::Default();
+			s = roster->Translate(&stream, NULL, NULL, &outFile,
+				B_PNG_FORMAT);
+			if (s == B_OK) savedPath = path;
+		}
+		BBitmap* released = NULL;
+		stream.DetachBitmap(&released);
+		delete released;
+	}
+
+	if (s == B_OK) {
+		BNotification note(B_INFORMATION_NOTIFICATION);
+		note.SetGroup("TeslaViewer");
+		note.SetTitle("Snapshot saved");
+		note.SetContent(savedPath.String());
+		note.Send();
+	} else {
+		(new BAlert("Snapshot",
+			"Could not save the snapshot (destination not writable).",
+			"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go();
+	}
 }
 
 
@@ -884,6 +912,41 @@ MainWindow::DispatchMessage(BMessage* msg, BHandler* h)
 }
 
 
+// Returns true if the ffmpeg binary is on PATH.
+static bool
+HasFfmpeg()
+{
+	return system("which ffmpeg >/dev/null 2>&1") == 0;
+}
+
+
+// Data handed to the background export thread. Owns its strings so the
+// thread stays valid after _StartExport() returns.
+struct ExportJob {
+	BMessenger	target;
+	BString		cmd;
+	BString		outPath;
+	BString		logPath;
+};
+
+
+static int32
+ExportThread(void* data)
+{
+	ExportJob* job = static_cast<ExportJob*>(data);
+	int rc = system(job->cmd.String());
+
+	BMessage done(kMsgExportDone);
+	done.AddBool("ok", rc == 0);
+	done.AddString("out", job->outPath);
+	done.AddString("log", job->logPath);
+	job->target.SendMessage(&done);
+
+	delete job;
+	return 0;
+}
+
+
 void
 MainWindow::_ExportCurrentClip()
 {
@@ -891,19 +954,58 @@ MainWindow::_ExportCurrentClip()
 	const Clip& c = fEvents[fCurrentEvent].clips[fCurrentClip];
 	for (int i = 0; i < CAM_COUNT; i++) {
 		if (c.path[i].IsEmpty()) {
-			BAlert* a = new BAlert("Export",
+			(new BAlert("Export",
 				"This clip is missing one of the 4 cameras; cannot export.",
-				"OK");
-			a->Go();
+				"OK"))->Go();
 			return;
 		}
 	}
 
-	BPath dir(fEvents[fCurrentEvent].folderPath.String());
-	BString outPath = dir.Path();
-	outPath << "/4up_" << c.time << ".mp4";
-	BString logPath = dir.Path();
-	logPath << "/4up_" << c.time << ".log";
+	if (!HasFfmpeg()) {
+		(new BAlert("Export",
+			"ffmpeg was not found on your system.\n\n"
+			"Install the 'ffmpeg6' package from HaikuDepot to enable "
+			"the 4-up MP4 export.",
+			"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go();
+		return;
+	}
+
+	// Ask the user where to save. Default to the Desktop so we never rely
+	// on the (often read-only) Tesla USB drive being writable.
+	fExportEvent = fCurrentEvent;
+	fExportClip = fCurrentClip;
+
+	if (fExportPanel == NULL) {
+		BMessenger me(this);
+		fExportPanel = new BFilePanel(B_SAVE_PANEL, &me, NULL, 0, false,
+			new BMessage(kMsgExportSave));
+	}
+	BPath desktop;
+	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK) {
+		entry_ref ref;
+		if (get_ref_for_path(desktop.Path(), &ref) == B_OK)
+			fExportPanel->SetPanelDirectory(&ref);
+	}
+	BString defName;
+	defName << "4up_" << c.time << ".mp4";
+	fExportPanel->SetSaveText(defName.String());
+	fExportPanel->Show();
+}
+
+
+void
+MainWindow::_StartExport(const char* outPath)
+{
+	if (fExportEvent < 0 || fExportClip < 0
+		|| (size_t)fExportEvent >= fEvents.size())
+		return;
+	const Event& ev = fEvents[fExportEvent];
+	if ((size_t)fExportClip >= ev.clips.size()) return;
+	const Clip& c = ev.clips[fExportClip];
+
+	BString out(outPath);
+	BString logPath(outPath);
+	logPath << ".log";
 
 	// libx264 is not available on Haiku's stock ffmpeg; mpeg4 is always
 	// present, plays in any .mp4 player and is decoded by Haiku's Media
@@ -923,16 +1025,28 @@ MainWindow::_ExportCurrentClip()
 		   "[c][d]hstack[bo];"
 		   "[t][bo]vstack[v]'";
 	cmd << " -map '[v]' -c:v mpeg4 -q:v 5 ";
-	cmd << "'" << outPath << "'";
-	cmd << " >'" << logPath << "' 2>&1 &";
+	cmd << "'" << out << "'";
+	cmd << " >'" << logPath << "' 2>&1";
 
-	system(cmd.String());
+	ExportJob* job = new ExportJob;
+	job->target = BMessenger(this);
+	job->cmd = cmd;
+	job->outPath = out;
+	job->logPath = logPath;
 
-	BString info = "Exporting in background to:\n";
-	info << outPath;
-	info << "\n\nffmpeg log: " << logPath;
-	BAlert* alert = new BAlert("Export", info.String(), "OK");
-	alert->Go();
+	thread_id t = spawn_thread(ExportThread, "ffmpeg export",
+		B_LOW_PRIORITY, job);
+	if (t < B_OK) {
+		delete job;
+		(new BAlert("Export", "Could not start the export thread.",
+			"OK"))->Go();
+		return;
+	}
+	resume_thread(t);
+
+	BString info = "Exporting in the background to:\n";
+	info << out << "\n\nYou will be notified when it finishes.";
+	(new BAlert("Export", info.String(), "OK"))->Go();
 }
 
 
@@ -971,6 +1085,40 @@ MainWindow::MessageReceived(BMessage* msg)
 		case kMsgExport:
 			_ExportCurrentClip();
 			break;
+
+		case kMsgExportSave:
+		{
+			entry_ref dir;
+			const char* name = NULL;
+			if (msg->FindRef("directory", &dir) == B_OK
+				&& msg->FindString("name", &name) == B_OK) {
+				BPath p(&dir);
+				p.Append(name);
+				_StartExport(p.Path());
+			}
+			break;
+		}
+
+		case kMsgExportDone:
+		{
+			bool ok = false;
+			const char* out = NULL;
+			const char* log = NULL;
+			msg->FindBool("ok", &ok);
+			msg->FindString("out", &out);
+			msg->FindString("log", &log);
+			BString info;
+			if (ok) {
+				info << "Export complete:\n" << (out ? out : "");
+			} else {
+				info << "Export failed.\n\nSee the ffmpeg log:\n"
+					<< (log ? log : "");
+			}
+			(new BAlert("Export", info.String(), "OK", NULL, NULL,
+				B_WIDTH_AS_USUAL,
+				ok ? B_INFO_ALERT : B_WARNING_ALERT))->Go();
+			break;
+		}
 
 		case kMsgSnapshot:
 			_SaveSnapshot();
