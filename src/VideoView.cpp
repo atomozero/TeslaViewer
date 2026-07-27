@@ -20,8 +20,7 @@ VideoView::VideoView(const char* name, const char* label)
 	fLabel(label),
 	fFile(NULL),
 	fTrack(NULL),
-	fFrontBitmap(NULL),
-	fBackBitmap(NULL),
+	fBitmap(NULL),
 	fStaging(NULL),
 	fStagingSize(0),
 	fDecodedBytesPerRow(0),
@@ -30,15 +29,9 @@ VideoView::VideoView(const char* name, const char* label)
 	fFrameRate(30.0f),
 	fDuration(0),
 	fPosition(0),
-	fDecodePos(0),
-	fRequestTime(0),
 	fActive(false),
 	fGridIndex(-1),
-	fQuit(false),
-	fDecodeThread(-1),
-	fWakeSem(-1),
-	fTrackLock("video track lock"),
-	fFrontLock("video front lock")
+	fLock("video lock")
 {
 	SetViewColor(0, 0, 0);
 	SetLowColor(0, 0, 0);
@@ -55,41 +48,20 @@ VideoView::~VideoView()
 void
 VideoView::_CloseTrack()
 {
-	// Stop and join the decode thread first so nothing touches the track or
-	// bitmaps while we tear them down.
-	if (fDecodeThread >= 0) {
-		fFrontLock.Lock();
-		fQuit = true;
-		fFrontLock.Unlock();
-		if (fWakeSem >= 0)
-			release_sem(fWakeSem);
-		status_t ret;
-		wait_for_thread(fDecodeThread, &ret);
-		fDecodeThread = -1;
-	}
-	if (fWakeSem >= 0) {
-		delete_sem(fWakeSem);
-		fWakeSem = -1;
-	}
-
-	// The decode thread is gone; only this (window) thread touches state now.
+	BAutolock _(fLock);
 	if (fFile != NULL && fTrack != NULL)
 		fFile->ReleaseTrack(fTrack);
 	fTrack = NULL;
 	delete fFile;
 	fFile = NULL;
-	delete fFrontBitmap;
-	fFrontBitmap = NULL;
-	delete fBackBitmap;
-	fBackBitmap = NULL;
+	delete fBitmap;
+	fBitmap = NULL;
 	delete[] fStaging;
 	fStaging = NULL;
 	fStagingSize = 0;
 	fDecodedBytesPerRow = 0;
 	fWidth = fHeight = 0;
-	fDuration = 0;
-	fPosition = fDecodePos = fRequestTime = 0;
-	fQuit = false;
+	fDuration = fPosition = 0;
 	fPath = "";
 }
 
@@ -135,14 +107,13 @@ VideoView::_OpenTrack(const char* path)
 		fDecodedBytesPerRow = fWidth * 4;
 
 	BRect b(0, 0, fWidth - 1, fHeight - 1);
-	fFrontBitmap = new BBitmap(b, B_RGB32);
-	fBackBitmap = new BBitmap(b, B_RGB32);
-	if (!fFrontBitmap->IsValid() || !fBackBitmap->IsValid())
+	fBitmap = new BBitmap(b, B_RGB32);
+	if (!fBitmap->IsValid())
 		return false;
 
 	// If the decoder writes a different stride than the BBitmap expects we
 	// can't decode straight into bitmap memory - use a staging buffer.
-	if (fDecodedBytesPerRow != fFrontBitmap->BytesPerRow()) {
+	if (fDecodedBytesPerRow != fBitmap->BytesPerRow()) {
 		fStagingSize = (size_t)fDecodedBytesPerRow * (size_t)fHeight;
 		fStaging = new uint8[fStagingSize];
 	}
@@ -152,20 +123,20 @@ VideoView::_OpenTrack(const char* path)
 
 
 status_t
-VideoView::_ReadOneFrame(BBitmap* dst, bigtime_t& outTime)
+VideoView::_ReadOneFrame(bigtime_t& outTime)
 {
 	int64 framesRead = 0;
 	media_header header;
-	void* target = fStaging != NULL ? (void*)fStaging : dst->Bits();
-	status_t s = fTrack->ReadFrames(target, &framesRead, &header);
+	void* dst = fStaging != NULL ? (void*)fStaging : fBitmap->Bits();
+	status_t s = fTrack->ReadFrames(dst, &framesRead, &header);
 	if (s != B_OK || framesRead == 0)
 		return s != B_OK ? s : B_ERROR;
 
 	if (fStaging != NULL) {
 		// Copy line by line from decoded stride to bitmap stride.
-		int32 dstStride = dst->BytesPerRow();
+		int32 dstStride = fBitmap->BytesPerRow();
 		int32 copyBytes = std::min(dstStride, fDecodedBytesPerRow);
-		uint8* d = (uint8*)dst->Bits();
+		uint8* d = (uint8*)fBitmap->Bits();
 		uint8* s2 = fStaging;
 		for (int32 y = 0; y < fHeight; y++) {
 			memcpy(d, s2, copyBytes);
@@ -178,65 +149,6 @@ VideoView::_ReadOneFrame(BBitmap* dst, bigtime_t& outTime)
 }
 
 
-// Background decode loop: wake on the semaphore, decode forward until the
-// requested time is reached into the back buffer, then swap it in as the
-// displayed frame. All track access is serialized by fTrackLock; the buffer
-// swap and the displayed position are guarded by the short-held fFrontLock.
-void
-VideoView::_DecodeLoop()
-{
-	while (true) {
-		if (acquire_sem(fWakeSem) != B_OK)
-			break;
-
-		fFrontLock.Lock();
-		bool quit = fQuit;
-		bigtime_t target = fRequestTime;
-		fFrontLock.Unlock();
-		if (quit)
-			break;
-
-		fTrackLock.Lock();
-		if (fTrack == NULL || fBackBitmap == NULL) {
-			fTrackLock.Unlock();
-			continue;
-		}
-		bool advanced = false;
-		for (int guard = 0; fDecodePos < target && guard < 240; guard++) {
-			bigtime_t t = 0;
-			if (_ReadOneFrame(fBackBitmap, t) != B_OK)
-				break;	// end-of-stream: keep the last decoded frame
-			fDecodePos = t;
-			advanced = true;
-		}
-		if (advanced) {
-			fFrontLock.Lock();
-			std::swap(fFrontBitmap, fBackBitmap);
-			fPosition = fDecodePos;
-			fFrontLock.Unlock();
-		}
-		fTrackLock.Unlock();
-
-		// Use a timeout, never a plain LockLooper(): when the window thread
-		// is tearing this clip down it holds the looper lock and joins this
-		// thread, so an unbounded lock here would deadlock. On timeout we
-		// just skip the redraw and loop back to notice the quit request.
-		if (advanced && LockLooperWithTimeout(50000) == B_OK) {
-			Invalidate();
-			UnlockLooper();
-		}
-	}
-}
-
-
-int32
-VideoView::_DecodeEntry(void* self)
-{
-	static_cast<VideoView*>(self)->_DecodeLoop();
-	return 0;
-}
-
-
 bool
 VideoView::LoadClip(const char* path)
 {
@@ -245,33 +157,17 @@ VideoView::LoadClip(const char* path)
 		Invalidate();
 		return false;
 	}
-
-	fTrackLock.Lock();
+	BAutolock _(fLock);
 	fPath = path;
 	if (!_OpenTrack(path)) {
-		fTrackLock.Unlock();
 		_CloseTrack();
 		Invalidate();
 		return false;
 	}
+
 	bigtime_t t = 0;
-	if (_ReadOneFrame(fFrontBitmap, t) == B_OK)
-		fDecodePos = t;
-	fTrackLock.Unlock();
-
-	fFrontLock.Lock();
-	fPosition = fDecodePos;
-	fRequestTime = fDecodePos;
-	fQuit = false;
-	fFrontLock.Unlock();
-
-	fWakeSem = create_sem(0, "video wake");
-	if (fWakeSem >= 0) {
-		fDecodeThread = spawn_thread(_DecodeEntry, "video decode",
-			B_NORMAL_PRIORITY, this);
-		if (fDecodeThread >= 0)
-			resume_thread(fDecodeThread);
-	}
+	if (_ReadOneFrame(t) == B_OK)
+		fPosition = t;
 
 	Invalidate();
 	return true;
@@ -286,23 +182,58 @@ VideoView::Unload()
 }
 
 
-void
+bool
+VideoView::AdvanceFrame()
+{
+	BAutolock _(fLock);
+	if (fTrack == NULL || fBitmap == NULL)
+		return false;
+
+	bigtime_t t = 0;
+	if (_ReadOneFrame(t) != B_OK)
+		return false;
+	fPosition = t;
+	Invalidate();
+	return true;
+}
+
+
+bool
 VideoView::AdvanceToTime(bigtime_t localTarget)
 {
-	fFrontLock.Lock();
-	if (localTarget > fRequestTime)
-		fRequestTime = localTarget;
-	fFrontLock.Unlock();
-	if (fWakeSem >= 0)
-		release_sem(fWakeSem);
+	BAutolock _(fLock);
+	if (fTrack == NULL || fBitmap == NULL)
+		return false;
+
+	// Already at or beyond the target frame: nothing to present.
+	if (fPosition >= localTarget)
+		return true;
+
+	// Decode forward to catch up with the shared playback clock. Frames
+	// that fall behind the target are decoded and discarded so all four
+	// cameras converge on the same instant instead of drifting apart. The
+	// guard caps a single catch-up so a large gap (e.g. after a stall)
+	// can't freeze the UI thread in one tick.
+	bool advanced = false;
+	for (int guard = 0; fPosition < localTarget && guard < 240; guard++) {
+		bigtime_t t = 0;
+		if (_ReadOneFrame(t) != B_OK)
+			break;	// end-of-stream: keep the last decoded frame
+		fPosition = t;
+		advanced = true;
+	}
+
+	if (advanced)
+		Invalidate();
+	return fPosition >= localTarget;
 }
 
 
 bool
 VideoView::SeekToMicros(bigtime_t t)
 {
-	BAutolock _(fTrackLock);
-	if (fTrack == NULL || fBackBitmap == NULL)
+	BAutolock _(fLock);
+	if (fTrack == NULL || fBitmap == NULL)
 		return false;
 	if (t < 0) t = 0;
 	if (fDuration > 0 && t > fDuration) t = fDuration;
@@ -310,38 +241,13 @@ VideoView::SeekToMicros(bigtime_t t)
 	bigtime_t target = t;
 	if (fTrack->SeekToTime(&target) != B_OK)
 		return false;
-	fDecodePos = target;
+	fPosition = target;
 
 	bigtime_t got = 0;
-	if (_ReadOneFrame(fBackBitmap, got) == B_OK)
-		fDecodePos = got;
-
-	fFrontLock.Lock();
-	std::swap(fFrontBitmap, fBackBitmap);
-	fPosition = fDecodePos;
-	fRequestTime = fDecodePos;	// don't let the decoder run past the seek
-	fFrontLock.Unlock();
-
+	if (_ReadOneFrame(got) == B_OK)
+		fPosition = got;
 	Invalidate();
 	return true;
-}
-
-
-bigtime_t
-VideoView::Position() const
-{
-	BAutolock _(fFrontLock);
-	return fPosition;
-}
-
-
-BBitmap*
-VideoView::CloneCurrentFrame() const
-{
-	BAutolock _(fFrontLock);
-	if (fFrontBitmap == NULL || !fFrontBitmap->IsValid())
-		return NULL;
-	return new BBitmap(fFrontBitmap);
 }
 
 
@@ -377,10 +283,7 @@ VideoView::Draw(BRect updateRect)
 {
 	BRect b = Bounds();
 
-	fFrontLock.Lock();
-	BBitmap* bmp = fFrontBitmap;
-	if (bmp == NULL || !bmp->IsValid()) {
-		fFrontLock.Unlock();
+	if (fBitmap == NULL || !fBitmap->IsValid()) {
 		_DrawPlaceholder(b);
 		return;
 	}
@@ -397,8 +300,7 @@ VideoView::Draw(BRect updateRect)
 
 	SetHighColor(0, 0, 0);
 	FillRect(b);
-	DrawBitmap(bmp, bmp->Bounds(), dst);
-	fFrontLock.Unlock();
+	DrawBitmap(fBitmap, fBitmap->Bounds(), dst);
 
 	// Label
 	SetHighColor(255, 255, 255);

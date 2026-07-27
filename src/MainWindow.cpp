@@ -1011,9 +1011,8 @@ void
 MainWindow::_SaveSnapshot()
 {
 	int32 cam = _SnapshotCamera();
-	BBitmap* src = fCamView[cam]->CloneCurrentFrame();	// owned copy
+	BBitmap* src = fCamView[cam]->CurrentFrame();
 	if (src == NULL || !src->IsValid() || fCurrentEvent < 0) {
-		delete src;
 		(new BAlert(B_TRANSLATE("Snapshot"),
 			B_TRANSLATE("No frame available."), B_TRANSLATE("OK")))->Go();
 		return;
@@ -1081,8 +1080,6 @@ MainWindow::_SaveSnapshot()
 			B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
 			B_WARNING_ALERT))->Go();
 	}
-
-	delete src;
 }
 
 
