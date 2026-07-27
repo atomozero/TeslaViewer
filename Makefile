@@ -60,8 +60,11 @@ catalogs:
 	done
 
 # Install the built catalogs for the current user so the app picks up the
-# translation for the language selected in the Locale preferences.
-CATALOGDIR = $(HOME)/config/non-packaged/data/locale/catalogs/$(APP_SIG)
+# translation for the language selected in the Locale preferences. The Locale
+# Kit looks up catalogs by the signature with the "application/" prefix
+# stripped (e.g. .../catalogs/x-vnd.tesla-sentry-viewer/it.catalog).
+CATALOG_SIG = $(patsubst application/%,%,$(APP_SIG))
+CATALOGDIR = $(HOME)/config/non-packaged/data/locale/catalogs/$(CATALOG_SIG)
 install-catalogs: catalogs
 	mkdir -p $(CATALOGDIR)
 	@for c in $(LOCALEDIR)/*.catalog; do \

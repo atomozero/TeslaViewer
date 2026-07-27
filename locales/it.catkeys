@@ -1,42 +1,45 @@
-1	Italian	application/x-vnd.tesla-sentry-viewer	3152595638
+1	Italian	application/x-vnd.tesla-sentry-viewer	2997764995
 This clip is missing one of the 4 cameras; cannot export.	MainWindow		Questa clip non ha una delle 4 telecamere; impossibile esportare.
 Map of events...	MainWindow		Mappa degli eventi...
-Snapshot	MainWindow		Istantanea
 Unknown	CameraMappingWindow		Sconosciuta
+Snapshot	MainWindow		Istantanea
 Last 7 days	MainWindow		Ultimi 7 giorni
 Events	MainWindow		Eventi
 Export 4-up...	MainWindow		Esporta 4-in-1...
 Map tile cache cleared.	PreferencesWindow		Cache dei tile della mappa svuotata.
+Match each Tesla camera id to a tile	CameraMappingWindow		Associa ogni id telecamera Tesla a un riquadro
 Period	MainWindow		Periodo
 Export quality:	PreferencesWindow		Qualità export:
 OK	MainWindow		OK
 Snapshot folder:	PreferencesWindow		Cartella istantanee:
 Settings...	MainWindow		Impostazioni...
 You will be notified when it finishes.	MainWindow		Riceverai una notifica al termine.
-Back	CameraMappingWindow		Posteriore
-Speed	MainWindow		Velocità
 Delete event	MainWindow		Elimina evento
+Speed	MainWindow		Velocità
+Scanning…	MainWindow		Scansione…
+Back	CameraMappingWindow		Posteriore
 Playback	MainWindow		Riproduzione
 Next event	MainWindow		Evento successivo
 Pause	MainWindow		Pausa
+Speed:	MainWindow		Velocità:
 Quit	MainWindow		Esci
 Previous event	MainWindow		Evento precedente
-Speed:	MainWindow		Velocità:
-TeslaViewer for Haiku v1.0.0\n\nNative viewer for Tesla Sentry and Dashcam clips.\n4 cameras in sync, GPS map, alarm marker,\nsnapshots and 4-up MP4 export.\n\nby atomozero\nhttps://github.com/atomozero/TeslaViewer\n\nThis software may contain\ntraces of peanuts and LLM.\n\nMIT License	MainWindow		TeslaViewer per Haiku v1.0.0\n\nVisualizzatore nativo per clip Tesla Sentry e Dashcam.\n4 telecamere sincronizzate, mappa GPS, marcatore allarme,\nistantanee ed esportazione MP4 4-in-1.\n\ndi atomozero\nhttps://github.com/atomozero/TeslaViewer\n\nQuesto software può contenere\ntracce di arachidi e LLM.\n\nLicenza MIT
 ffmpeg was not found on your system.\n\nInstall the 'ffmpeg6' package from HaikuDepot to enable the 4-up MP4 export.	MainWindow		ffmpeg non è stato trovato nel sistema.\n\nInstalla il pacchetto 'ffmpeg6' da HaikuDepot per abilitare l'esportazione MP4 4-in-1.
 Camera mapping	CameraMappingWindow		Mappatura telecamere
 Exporting in the background to:\n	MainWindow		Esportazione in background verso:\n
+Showing %d of %d events	MainWindow		%d di %d eventi mostrati
 All time	MainWindow		Sempre
+4 cameras in sync · GPS map · alarm marker · snapshots · 4-up MP4 export	AboutWindow		4 telecamere sincronizzate · mappa GPS · marcatore allarme · istantanee · esportazione MP4 4-in-1
 Trigger camera: 	MainWindow		Telecamera scatenante: 
 Default folder:	PreferencesWindow		Cartella predefinita:
 Front	CameraMappingWindow		Anteriore
 Snapshot saved	MainWindow		Istantanea salvata
 Reason: 	MainWindow		Motivo: 
 Clear map tile cache	PreferencesWindow		Svuota cache tile mappa
-About TeslaViewer	MainWindow		Informazioni su TeslaViewer
+MIT License · May contain traces of peanuts and LLM.	AboutWindow		Licenza MIT · Può contenere tracce di arachidi e LLM.
 Export	MainWindow		Esporta
-No events found	MainWindow		Nessun evento trovato
 Cancel	MainWindow		Annulla
+No events found	MainWindow		Nessun evento trovato
 File	MainWindow		File
 Last 365 days	MainWindow		Ultimi 365 giorni
 Could not save the snapshot (destination not writable).	MainWindow		Impossibile salvare l'istantanea (destinazione non scrivibile).
@@ -45,12 +48,16 @@ Space\tPlay / pause\nA / Up\tGo to the alarm instant\nF\tToggle fullscreen on th
 OK	PreferencesWindow		OK
 Browse...	PreferencesWindow		Sfoglia...
 Fit all	MapWindow		Adatta tutto
-Rescan	MainWindow		Riscansiona
 Open folder...	MainWindow		Apri cartella...
+Rescan	MainWindow		Riscansiona
 Medium	PreferencesWindow		Media
-Delete event...	MainWindow		Elimina evento...
 Delete	MainWindow		Elimina
+Delete event...	MainWindow		Elimina evento...
+Version 1.1.0  ·  for Haiku	AboutWindow		Versione 1.1.0  ·  per Haiku
+Native viewer for Tesla Sentry and Dashcam clips.	AboutWindow		Visualizzatore nativo per clip Tesla Sentry e Dashcam.
+Default folder, snapshot & export, quality and cache	PreferencesWindow		Cartella predefinita, istantanee ed esportazione, qualità e cache
 Apply	PreferencesWindow		Applica
+by atomozero	AboutWindow		di atomozero
 Could not delete the event folder (is the drive read-only?).	MainWindow		Impossibile eliminare la cartella dell'evento (il disco è in sola lettura?).
 Right repeater	CameraMappingWindow		Ripetitore destro
 Export complete:\n	MainWindow		Esportazione completata:\n
@@ -60,13 +67,16 @@ Pick which physical camera each Tesla id maps to.	CameraMappingWindow		Scegli a 
 Quality	PreferencesWindow		Qualità
 Keyboard shortcuts...	MainWindow		Scorciatoie da tastiera...
 No events match the filter	MainWindow		Nessun evento corrisponde al filtro
+%d events	MainWindow		%d eventi
 High	PreferencesWindow		Alta
 Export whole event...	MainWindow		Esporta intero evento...
 Cancel	PreferencesWindow		Annulla
+OK	AboutWindow		OK
 Camera id %d:	CameraMappingWindow		Id telecamera %d:
 Last 30 days	MainWindow		Ultimi 30 giorni
 Left repeater	CameraMappingWindow		Ripetitore sinistro
 Tesla Sentry Viewer	MainWindow		Visualizzatore Tesla Sentry
+(no folder)	MainWindow		(nessuna cartella)
 Loop event	MainWindow		Ripeti evento
 Preferences	PreferencesWindow		Preferenze
 Some clips in this event are missing a camera; cannot export the whole event.	MainWindow		Alcune clip di questo evento non hanno una telecamera; impossibile esportare l'intero evento.
@@ -75,16 +85,17 @@ About TeslaViewer...	MainWindow		Informazioni su TeslaViewer...
 (unknown)	MainWindow		(sconosciuto)
 Apply	CameraMappingWindow		Applica
 Low	PreferencesWindow		Bassa
-Camera mapping...	MainWindow		Mappatura telecamere...
 Scanning...	MainWindow		Scansione in corso...
+Camera mapping...	MainWindow		Mappatura telecamere...
 Open event folder in Tracker	MainWindow		Apri cartella evento in Tracker
 Period:	MainWindow		Periodo:
 Go to alarm	MainWindow		Vai all'allarme
 No frame available.	MainWindow		Nessun fotogramma disponibile.
+About TeslaViewer	AboutWindow		Informazioni su TeslaViewer
 Export folder:	PreferencesWindow		Cartella export:
 Event map	MapWindow		Mappa eventi
 No event selected	MainWindow		Nessun evento selezionato
 Export failed.\n\nSee the ffmpeg log:\n	MainWindow		Esportazione fallita.\n\nConsulta il log di ffmpeg:\n
-Cancel	CameraMappingWindow		Annulla
-Play	MainWindow		Riproduci
 Permanently delete this event and all its clips?\n\n	MainWindow		Eliminare definitivamente questo evento e tutte le sue clip?\n\n
+Play	MainWindow		Riproduci
+Cancel	CameraMappingWindow		Annulla
