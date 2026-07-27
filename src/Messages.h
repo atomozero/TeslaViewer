@@ -29,7 +29,8 @@ enum {
 	kMsgNextEvent        = 'nxev',
 	kMsgToggleLoop       = 'loop',
 	kMsgOpenEventFolder  = 'oevf',
-	kMsgShortcuts        = 'shct'
+	kMsgShortcuts        = 'shct',
+	kMsgScanDone         = 'scdn'	// background folder scan finished
 };
 
 #endif

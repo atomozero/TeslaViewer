@@ -50,6 +50,7 @@ protected:
 private:
 			void			_BuildUI();
 			void			_Rescan();
+			void			_OnScanDone(BMessage* msg);
 			void			_LoadEvent(int32 index);
 			void			_LoadClipInternal(int32 clipIndex);
 			void			_TogglePlay();
@@ -121,6 +122,8 @@ private:
 			bool				fLoop;
 			float				fSpeed;
 			bool				fSeeking;
+			bool				fScanning;
+			int32				fScanGen;	// invalidates stale scan results
 			int32				fFocusedCam;	// -1 = grid mode
 
 			// Playback clock: maps real elapsed time to the global position

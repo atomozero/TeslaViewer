@@ -92,6 +92,8 @@ MainWindow::MainWindow(const char* root)
 	fLoop(false),
 	fSpeed(1.0f),
 	fSeeking(false),
+	fScanning(false),
+	fScanGen(0),
 	fFocusedCam(-1),
 	fClockBaseSystem(0),
 	fClockBaseGlobal(0)
@@ -335,11 +337,92 @@ MainWindow::_BuildUI()
 }
 
 
+// Data handed to the background scan thread.
+struct ScanJob {
+	BMessenger	target;
+	BString		root;
+	int32		gen;
+};
+
+
+static int32
+ScanThread(void* data)
+{
+	ScanJob* job = static_cast<ScanJob*>(data);
+	std::vector<Event>* result = new std::vector<Event>();
+	EventScanner::Scan(job->root.String(), *result);
+
+	BMessage done(kMsgScanDone);
+	done.AddPointer("result", result);
+	done.AddInt32("gen", job->gen);
+	job->target.SendMessage(&done);
+
+	delete job;
+	return 0;
+}
+
+
 void
 MainWindow::_Rescan()
 {
+	// Scan on a worker thread so a large USB drive with many events never
+	// freezes the UI. A generation counter drops results from a previous
+	// scan if the user has since changed folder or rescanned.
+	fScanGen++;
+	fScanning = true;
+
+	if (fPlaying) _TogglePlay();
+	fCurrentEvent = -1;
+	fCurrentClip = -1;
+	for (int i = 0; i < CAM_COUNT; i++)
+		fCamView[i]->Unload();
+	while (fEventList->CountItems() > 0)
+		delete fEventList->RemoveItem((int32)0);
+	fFilteredIndices.clear();
 	fEvents.clear();
-	EventScanner::Scan(fRoot.String(), fEvents);
+	fInfoTime->SetText(B_TRANSLATE("Scanning..."));
+	fInfoLoc->SetText("");
+	fInfoReason->SetText("");
+
+	ScanJob* job = new ScanJob;
+	job->target = BMessenger(this);
+	job->root = fRoot;
+	job->gen = fScanGen;
+
+	thread_id t = spawn_thread(ScanThread, "event scan",
+		B_NORMAL_PRIORITY, job);
+	if (t < B_OK) {
+		// Fall back to a synchronous scan if the thread can't be created.
+		delete job;
+		fScanning = false;
+		EventScanner::Scan(fRoot.String(), fEvents);
+		_RebuildEventList();
+		return;
+	}
+	resume_thread(t);
+}
+
+
+void
+MainWindow::_OnScanDone(BMessage* msg)
+{
+	void* ptr = NULL;
+	int32 gen = -1;
+	msg->FindPointer("result", &ptr);
+	msg->FindInt32("gen", &gen);
+	std::vector<Event>* result = static_cast<std::vector<Event>*>(ptr);
+
+	if (gen != fScanGen) {
+		// A newer scan superseded this one; discard the stale result.
+		delete result;
+		return;
+	}
+
+	fScanning = false;
+	if (result != NULL) {
+		fEvents.swap(*result);
+		delete result;
+	}
 	_RebuildEventList();
 }
 
@@ -1358,11 +1441,13 @@ MainWindow::MessageReceived(BMessage* msg)
 		case kMsgSearchApply:
 			delete fSearchDebounce;
 			fSearchDebounce = NULL;
+			if (fScanning) break;	// list is rebuilt when the scan finishes
 			if (fPlaying) _TogglePlay();
 			_RebuildEventList();
 			break;
 
 		case kMsgDateFilterChanged:
+			if (fScanning) break;
 			if (fPlaying) _TogglePlay();
 			_RebuildEventList();
 			break;
@@ -1370,6 +1455,10 @@ MainWindow::MessageReceived(BMessage* msg)
 		case kMsgRescan:
 			if (fPlaying) _TogglePlay();
 			_Rescan();
+			break;
+
+		case kMsgScanDone:
+			_OnScanDone(msg);
 			break;
 
 		case kMsgOpenFolderDialog:
