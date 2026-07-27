@@ -30,11 +30,6 @@ public:
 	// Advance one frame. Returns false if end-of-stream.
 			bool			AdvanceFrame();
 
-	// Decode forward until the current frame reaches (or passes) the given
-	// local time in microseconds, dropping frames when behind. Returns
-	// false when end-of-stream is hit before reaching the target.
-			bool			AdvanceToTime(bigtime_t localTarget);
-
 	// Seek to the given time in microseconds, then read one frame so
 	// we have something to display.
 			bool			SeekToMicros(bigtime_t t);
@@ -52,6 +47,7 @@ private:
 			void			_CloseTrack();
 			void			_DrawPlaceholder(BRect r);
 			status_t		_ReadOneFrame(bigtime_t& outTime);
+			bigtime_t		_FrameDurationMicros() const;
 
 private:
 			BString			fLabel;
@@ -67,6 +63,7 @@ private:
 			float			fFrameRate;
 			bigtime_t		fDuration;
 			bigtime_t		fPosition;
+			int64			fFrameIndex;	// frames since clip start / seek
 			bool			fActive;
 			int32			fGridIndex;
 			BLocker			fLock;

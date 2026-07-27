@@ -60,13 +60,10 @@ PlaybackController::_Reschedule()
 	fRunner = NULL;
 	if (!fRunning) return;
 
-	// Tick at the display frame rate only. Playback speed is applied by the
-	// window's playback clock (which decides how far to advance each tick),
-	// so the tick interval no longer depends on speed. This keeps a steady
-	// redraw cadence and lets the clock drop/repeat frames as needed.
-	bigtime_t interval = (bigtime_t)(1000000.0f / fFps);
-	if (interval < 8000) interval = 8000;    // cap at ~120 Hz
-	if (interval > 40000) interval = 40000;  // floor at ~25 Hz
+	// One frame is advanced per tick, so speed is applied here by ticking
+	// faster or slower. This bounds decoding to the real frame rate.
+	bigtime_t interval = (bigtime_t)(1000000.0f / (fFps * fSpeed));
+	if (interval < 5000) interval = 5000; // floor at 5 ms
 
 	BMessage tick(kMsgPlaybackTick);
 	BMessenger m(fTarget);

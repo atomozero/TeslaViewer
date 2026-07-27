@@ -29,6 +29,7 @@ VideoView::VideoView(const char* name, const char* label)
 	fFrameRate(30.0f),
 	fDuration(0),
 	fPosition(0),
+	fFrameIndex(0),
 	fActive(false),
 	fGridIndex(-1),
 	fLock("video lock")
@@ -62,7 +63,20 @@ VideoView::_CloseTrack()
 	fDecodedBytesPerRow = 0;
 	fWidth = fHeight = 0;
 	fDuration = fPosition = 0;
+	fFrameIndex = 0;
 	fPath = "";
+}
+
+
+// Tesla clips carry unreliable per-frame timestamps (header.start_time
+// advances far slower than real time), so playback position is derived from
+// the frame count and the nominal frame rate instead of the decoded
+// timestamps.
+bigtime_t
+VideoView::_FrameDurationMicros() const
+{
+	float fps = fFrameRate > 0 ? fFrameRate : 30.0f;
+	return (bigtime_t)(1000000.0f / fps);
 }
 
 
@@ -166,8 +180,10 @@ VideoView::LoadClip(const char* path)
 	}
 
 	bigtime_t t = 0;
-	if (_ReadOneFrame(t) == B_OK)
-		fPosition = t;
+	if (_ReadOneFrame(t) == B_OK) {
+		fFrameIndex = 0;
+		fPosition = 0;
+	}
 
 	Invalidate();
 	return true;
@@ -192,40 +208,10 @@ VideoView::AdvanceFrame()
 	bigtime_t t = 0;
 	if (_ReadOneFrame(t) != B_OK)
 		return false;
-	fPosition = t;
+	fFrameIndex++;
+	fPosition = fFrameIndex * _FrameDurationMicros();
 	Invalidate();
 	return true;
-}
-
-
-bool
-VideoView::AdvanceToTime(bigtime_t localTarget)
-{
-	BAutolock _(fLock);
-	if (fTrack == NULL || fBitmap == NULL)
-		return false;
-
-	// Already at or beyond the target frame: nothing to present.
-	if (fPosition >= localTarget)
-		return true;
-
-	// Decode forward to catch up with the shared playback clock. Frames
-	// that fall behind the target are decoded and discarded so all four
-	// cameras converge on the same instant instead of drifting apart. The
-	// guard caps a single catch-up so a large gap (e.g. after a stall)
-	// can't freeze the UI thread in one tick.
-	bool advanced = false;
-	for (int guard = 0; fPosition < localTarget && guard < 240; guard++) {
-		bigtime_t t = 0;
-		if (_ReadOneFrame(t) != B_OK)
-			break;	// end-of-stream: keep the last decoded frame
-		fPosition = t;
-		advanced = true;
-	}
-
-	if (advanced)
-		Invalidate();
-	return fPosition >= localTarget;
 }
 
 
@@ -236,16 +222,17 @@ VideoView::SeekToMicros(bigtime_t t)
 	if (fTrack == NULL || fBitmap == NULL)
 		return false;
 	if (t < 0) t = 0;
-	if (fDuration > 0 && t > fDuration) t = fDuration;
 
-	bigtime_t target = t;
-	if (fTrack->SeekToTime(&target) != B_OK)
+	// Seek by frame index, not by decoded timestamp: the clip's start_time
+	// values are unreliable, but frame = time * fps is exact.
+	int64 frame = (int64)((double)t / (double)_FrameDurationMicros());
+	if (fTrack->SeekToFrame(&frame) != B_OK)
 		return false;
-	fPosition = target;
+	fFrameIndex = frame;
+	fPosition = fFrameIndex * _FrameDurationMicros();
 
 	bigtime_t got = 0;
-	if (_ReadOneFrame(got) == B_OK)
-		fPosition = got;
+	_ReadOneFrame(got);	// read the frame at the seek point to display it
 	Invalidate();
 	return true;
 }
