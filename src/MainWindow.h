@@ -52,6 +52,7 @@ private:
 			void			_LoadEvent(int32 index);
 			void			_LoadClipInternal(int32 clipIndex);
 			void			_TogglePlay();
+			void			_Anchor();	// reset playback clock to current pos
 			void			_OnTick();
 			void			_OnSeekGlobal();
 			void			_OnSpeed();
@@ -106,6 +107,12 @@ private:
 			float				fSpeed;
 			bool				fSeeking;
 			int32				fFocusedCam;	// -1 = grid mode
+
+			// Playback clock: maps real elapsed time to the global position
+			// so all four cameras stay locked to one timeline regardless of
+			// their individual frame rates or decode speed.
+			bigtime_t			fClockBaseSystem;	// system_time() at anchor
+			bigtime_t			fClockBaseGlobal;	// global pos at anchor
 };
 
 #endif

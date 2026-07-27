@@ -30,6 +30,11 @@ public:
 	// Advance one frame. Returns false if end-of-stream.
 			bool			AdvanceFrame();
 
+	// Decode forward until the current frame reaches (or passes) the given
+	// local time in microseconds, dropping frames when behind. Returns
+	// false when end-of-stream is hit before reaching the target.
+			bool			AdvanceToTime(bigtime_t localTarget);
+
 	// Seek to the given time in microseconds, then read one frame so
 	// we have something to display.
 			bool			SeekToMicros(bigtime_t t);

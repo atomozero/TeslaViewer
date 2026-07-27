@@ -30,6 +30,7 @@
 #include <ListView.h>
 #include <Menu.h>
 #include <MenuBar.h>
+#include <OS.h>
 #include <MenuField.h>
 #include <MenuItem.h>
 #include <Path.h>
@@ -76,7 +77,9 @@ MainWindow::MainWindow(const char* root)
 	fPlaying(false),
 	fSpeed(1.0f),
 	fSeeking(false),
-	fFocusedCam(-1)
+	fFocusedCam(-1),
+	fClockBaseSystem(0),
+	fClockBaseGlobal(0)
 {
 	for (int i = 0; i < CAM_COUNT; i++) {
 		fCamView[i] = NULL;
@@ -446,6 +449,7 @@ MainWindow::GoToAlarm()
 		_LoadClipInternal(c);
 	for (int i = 0; i < CAM_COUNT; i++)
 		fCamView[i]->SeekToMicros(local);
+	if (fPlaying) _Anchor();
 	_UpdateSliderFromPosition();
 	_UpdateTimeLabel();
 }
@@ -476,6 +480,7 @@ MainWindow::_TogglePlay()
 	} else {
 		float fps = fCamView[CAM_FRONT]->FrameRate();
 		if (fps <= 0) fps = 30.0f;
+		_Anchor();
 		fController->Start(fps, fSpeed);
 		fPlaying = true;
 		fPlayBtn->SetLabel("Pause");
@@ -484,28 +489,46 @@ MainWindow::_TogglePlay()
 
 
 void
+MainWindow::_Anchor()
+{
+	fClockBaseSystem = system_time();
+	fClockBaseGlobal = _CurrentGlobalPosition();
+}
+
+
+void
 MainWindow::_OnTick()
 {
-	bool anyAlive = false;
-	for (int i = 0; i < CAM_COUNT; i++) {
-		if (fCamView[i]->AdvanceFrame())
-			anyAlive = true;
+	if (fCurrentEvent < 0) return;
+
+	bigtime_t dur = _EventDuration();
+
+	// Where the shared playback clock says we should be right now.
+	bigtime_t elapsed = system_time() - fClockBaseSystem;
+	bigtime_t target = fClockBaseGlobal + (bigtime_t)((double)elapsed * fSpeed);
+	if (target < 0) target = 0;
+
+	bool ended = false;
+	if (dur > 0 && target >= dur) {
+		target = dur;
+		ended = true;
 	}
 
-	if (!anyAlive) {
-		// End of current clip - try to advance to the next clip.
-		if (fCurrentEvent >= 0
-			&& (size_t)(fCurrentClip + 1) < fEvents[fCurrentEvent].clips.size()) {
-			_LoadClipInternal(fCurrentClip + 1);
-			// First frame already loaded; nothing else.
-		} else if (fPlaying) {
-			_TogglePlay();
-		}
+	bigtime_t local = 0;
+	int32 c = fEvents[fCurrentEvent].FindClipForGlobalTime(target, local);
+	if (c >= 0) {
+		if (c != fCurrentClip)
+			_LoadClipInternal(c);	// loads first frame of the new clip
+		for (int i = 0; i < CAM_COUNT; i++)
+			fCamView[i]->AdvanceToTime(local);
 	}
 
 	if (!fSeeking)
 		_UpdateSliderFromPosition();
 	_UpdateTimeLabel();
+
+	if (ended && fPlaying)
+		_TogglePlay();
 }
 
 
@@ -530,6 +553,7 @@ MainWindow::_OnSeekGlobal()
 	for (int i = 0; i < CAM_COUNT; i++)
 		fCamView[i]->SeekToMicros(local);
 
+	if (fPlaying) _Anchor();
 	_UpdateTimeLabel();
 	fSeeking = false;
 }
@@ -546,6 +570,7 @@ MainWindow::_OnSpeed()
 	msg->FindFloat("speed", &s);
 	fSpeed = s;
 	fSettings.speed = s;
+	if (fPlaying) _Anchor();	// re-anchor so speed change starts from now
 	fController->SetSpeed(s);
 }
 
@@ -833,6 +858,7 @@ MainWindow::_OnKeyDown(BMessage* msg)
 				if (c != fCurrentClip) _LoadClipInternal(c);
 				for (int i = 0; i < CAM_COUNT; i++)
 					fCamView[i]->SeekToMicros(local);
+				if (fPlaying) _Anchor();
 				_UpdateSliderFromPosition();
 				_UpdateTimeLabel();
 			}

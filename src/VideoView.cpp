@@ -199,6 +199,37 @@ VideoView::AdvanceFrame()
 
 
 bool
+VideoView::AdvanceToTime(bigtime_t localTarget)
+{
+	BAutolock _(fLock);
+	if (fTrack == NULL || fBitmap == NULL)
+		return false;
+
+	// Already at or beyond the target frame: nothing to present.
+	if (fPosition >= localTarget)
+		return true;
+
+	// Decode forward to catch up with the shared playback clock. Frames
+	// that fall behind the target are decoded and discarded so all four
+	// cameras converge on the same instant instead of drifting apart. The
+	// guard caps a single catch-up so a large gap (e.g. after a stall)
+	// can't freeze the UI thread in one tick.
+	bool advanced = false;
+	for (int guard = 0; fPosition < localTarget && guard < 240; guard++) {
+		bigtime_t t = 0;
+		if (_ReadOneFrame(t) != B_OK)
+			break;	// end-of-stream: keep the last decoded frame
+		fPosition = t;
+		advanced = true;
+	}
+
+	if (advanced)
+		Invalidate();
+	return fPosition >= localTarget;
+}
+
+
+bool
 VideoView::SeekToMicros(bigtime_t t)
 {
 	BAutolock _(fLock);
