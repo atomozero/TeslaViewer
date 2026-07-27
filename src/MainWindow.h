@@ -55,6 +55,12 @@ private:
 			void			_TogglePlay();
 			void			_Anchor();	// reset playback clock to current pos
 			void			_OnTick();
+			void			_SelectRelativeEvent(int32 delta);
+			void			_ToggleLoop();
+			void			_StepFrame(int32 dir);	// -1 back, +1 forward
+			void			_SeekGlobal(bigtime_t global);
+			void			_OpenEventFolder();
+			void			_ShowShortcuts();
 			void			_OnSeekGlobal();
 			void			_OnSpeed();
 			void			_UpdateInfo();
@@ -106,10 +112,12 @@ private:
 			ClickableStringView* fInfoLoc;
 			BStringView*		fInfoReason;
 			BStringView*		fTimeLabel;
+			BMenuItem*			fLoopItem;
 			MapWindow*			fMapWindow;
 
 			PlaybackController*	fController;
 			bool				fPlaying;
+			bool				fLoop;
 			float				fSpeed;
 			bool				fSeeking;
 			int32				fFocusedCam;	// -1 = grid mode

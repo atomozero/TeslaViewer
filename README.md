@@ -55,6 +55,9 @@ The window opens on the last folder you used (default: `/boot/home/Desktop/Tesla
 | `F`       | Toggle fullscreen on focused camera   |
 | `1` – `4` | Set the active camera (highlight)     |
 | `← / →`   | Seek 5 seconds back / forward         |
+| `, / .`   | Step one frame back / forward (paused)|
+| `[ / ]`   | Previous / next event                 |
+| `L`       | Toggle loop of the current event      |
 | `S`       | Snapshot the active camera as PNG     |
 | `Alt+O`   | Open folder...                        |
 | `Alt+R`   | Rescan the current folder             |

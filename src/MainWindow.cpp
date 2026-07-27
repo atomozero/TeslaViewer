@@ -37,6 +37,7 @@
 #include <MessageRunner.h>
 #include <Notification.h>
 #include <Path.h>
+#include <Roster.h>
 #include <ScrollView.h>
 #include <StringView.h>
 #include <TextControl.h>
@@ -79,9 +80,11 @@ MainWindow::MainWindow(const char* root)
 	fInfoLoc(NULL),
 	fInfoReason(NULL),
 	fTimeLabel(NULL),
+	fLoopItem(NULL),
 	fMapWindow(NULL),
 	fController(NULL),
 	fPlaying(false),
+	fLoop(false),
 	fSpeed(1.0f),
 	fSeeking(false),
 	fFocusedCam(-1),
@@ -169,18 +172,34 @@ MainWindow::_BuildUI()
 		new BMessage(kMsgOpenCameraMap)));
 	fileMenu->AddItem(new BMenuItem("Map of events...",
 		new BMessage(kMsgOpenMap), 'M'));
+	fileMenu->AddItem(new BMenuItem("Open event folder in Tracker",
+		new BMessage(kMsgOpenEventFolder)));
 	fileMenu->AddSeparatorItem();
 	fileMenu->AddItem(new BMenuItem("Snapshot",
 		new BMessage(kMsgSnapshot)));
 	fileMenu->AddItem(new BMenuItem("Export 4-up...",
 		new BMessage(kMsgExport)));
 	fileMenu->AddSeparatorItem();
+	fileMenu->AddItem(new BMenuItem("Keyboard shortcuts...",
+		new BMessage(kMsgShortcuts)));
 	fileMenu->AddItem(new BMenuItem("About TeslaViewer...",
 		new BMessage(kMsgAbout)));
 	fileMenu->AddSeparatorItem();
 	fileMenu->AddItem(new BMenuItem("Quit",
 		new BMessage(B_QUIT_REQUESTED), 'Q'));
 	fMenuBar->AddItem(fileMenu);
+
+	// --- playback menu --------------------------------------------
+	BMenu* playMenu = new BMenu("Playback");
+	playMenu->AddItem(new BMenuItem("Previous event",
+		new BMessage(kMsgPrevEvent), '['));
+	playMenu->AddItem(new BMenuItem("Next event",
+		new BMessage(kMsgNextEvent), ']'));
+	playMenu->AddSeparatorItem();
+	fLoopItem = new BMenuItem("Loop event",
+		new BMessage(kMsgToggleLoop), 'L');
+	playMenu->AddItem(fLoopItem);
+	fMenuBar->AddItem(playMenu);
 
 	// --- sidebar: search + date filter + event list ---------------
 	fSearchText = new BTextControl("searchText", "", "",
@@ -465,6 +484,103 @@ MainWindow::GoToAlarm()
 
 
 void
+MainWindow::_SeekGlobal(bigtime_t global)
+{
+	if (fCurrentEvent < 0) return;
+	bigtime_t dur = _EventDuration();
+	if (global < 0) global = 0;
+	if (dur > 0 && global > dur) global = dur;
+
+	bigtime_t local = 0;
+	int32 c = fEvents[fCurrentEvent].FindClipForGlobalTime(global, local);
+	if (c < 0) return;
+	if (c != fCurrentClip)
+		_LoadClipInternal(c);
+	for (int i = 0; i < CAM_COUNT; i++)
+		fCamView[i]->SeekToMicros(local);
+	_UpdateSliderFromPosition();
+	_UpdateTimeLabel();
+}
+
+
+void
+MainWindow::_SelectRelativeEvent(int32 delta)
+{
+	if (fFilteredIndices.empty()) return;
+
+	int32 cur = -1;
+	for (size_t i = 0; i < fFilteredIndices.size(); i++) {
+		if (fFilteredIndices[i] == fCurrentEvent) {
+			cur = (int32)i;
+			break;
+		}
+	}
+	if (cur < 0) cur = 0;
+
+	int32 next = cur + delta;
+	if (next < 0) next = 0;
+	if ((size_t)next >= fFilteredIndices.size())
+		next = (int32)fFilteredIndices.size() - 1;
+	if (next == cur) return;
+
+	if (fPlaying) _TogglePlay();
+	fEventList->Select(next);
+	fEventList->ScrollToSelection();
+	_LoadEvent(fFilteredIndices[next]);
+}
+
+
+void
+MainWindow::_ToggleLoop()
+{
+	fLoop = !fLoop;
+	if (fLoopItem != NULL)
+		fLoopItem->SetMarked(fLoop);
+}
+
+
+void
+MainWindow::_StepFrame(int32 dir)
+{
+	if (fCurrentEvent < 0) return;
+	if (fPlaying) _TogglePlay();	// stepping only makes sense while paused
+
+	float fps = fCamView[CAM_FRONT]->FrameRate();
+	if (fps <= 0) fps = 30.0f;
+	bigtime_t frame = (bigtime_t)(1000000.0f / fps);
+	_SeekGlobal(_CurrentGlobalPosition() + (bigtime_t)dir * frame);
+}
+
+
+void
+MainWindow::_OpenEventFolder()
+{
+	if (fCurrentEvent < 0) return;
+	entry_ref ref;
+	if (get_ref_for_path(fEvents[fCurrentEvent].folderPath.String(), &ref)
+			== B_OK)
+		be_roster->Launch(&ref);
+}
+
+
+void
+MainWindow::_ShowShortcuts()
+{
+	(new BAlert("Keyboard shortcuts",
+		"Space\tPlay / pause\n"
+		"A / Up\tGo to the alarm instant\n"
+		"F\tToggle fullscreen on the focused camera\n"
+		"1 - 4\tSet the active camera\n"
+		"Left / Right\tSeek 5 seconds back / forward\n"
+		", / .\tStep one frame back / forward (paused)\n"
+		"[ / ]\tPrevious / next event\n"
+		"L\tToggle loop\n"
+		"S\tSnapshot the active camera\n",
+		"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_INFO_ALERT))->Go();
+}
+
+
+void
 MainWindow::ToggleFullscreen(int32 cameraIndex)
 {
 	if (cameraIndex < 0 || cameraIndex >= CAM_COUNT) return;
@@ -536,8 +652,14 @@ MainWindow::_OnTick()
 		_UpdateSliderFromPosition();
 	_UpdateTimeLabel();
 
-	if (ended && fPlaying)
-		_TogglePlay();
+	if (ended) {
+		if (fLoop) {
+			_SeekGlobal(0);
+			_Anchor();
+		} else if (fPlaying) {
+			_TogglePlay();
+		}
+	}
 }
 
 
@@ -873,6 +995,26 @@ MainWindow::_OnKeyDown(BMessage* msg)
 			_SaveSnapshot();
 			return true;
 
+		case '[':
+			_SelectRelativeEvent(-1);
+			return true;
+
+		case ']':
+			_SelectRelativeEvent(1);
+			return true;
+
+		case 'l': case 'L':
+			_ToggleLoop();
+			return true;
+
+		case ',':
+			_StepFrame(-1);
+			return true;
+
+		case '.':
+			_StepFrame(1);
+			return true;
+
 		case B_LEFT_ARROW:
 		case B_RIGHT_ARROW:
 		{
@@ -1075,6 +1217,26 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgGoToAlarm:
 			GoToAlarm();
+			break;
+
+		case kMsgPrevEvent:
+			_SelectRelativeEvent(-1);
+			break;
+
+		case kMsgNextEvent:
+			_SelectRelativeEvent(1);
+			break;
+
+		case kMsgToggleLoop:
+			_ToggleLoop();
+			break;
+
+		case kMsgOpenEventFolder:
+			_OpenEventFolder();
+			break;
+
+		case kMsgShortcuts:
+			_ShowShortcuts();
 			break;
 
 		case kMsgVideoClick:

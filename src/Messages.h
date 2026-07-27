@@ -24,7 +24,12 @@ enum {
 	kMsgAbout            = 'abou',
 	kMsgExportSave       = 'exsv',	// B_SAVE_REQUESTED from the export panel
 	kMsgExportDone       = 'exdn',	// background ffmpeg job finished
-	kMsgSearchApply      = 'srap'	// debounced search timer fired
+	kMsgSearchApply      = 'srap',	// debounced search timer fired
+	kMsgPrevEvent        = 'pvev',
+	kMsgNextEvent        = 'nxev',
+	kMsgToggleLoop       = 'loop',
+	kMsgOpenEventFolder  = 'oevf',
+	kMsgShortcuts        = 'shct'
 };
 
 #endif
