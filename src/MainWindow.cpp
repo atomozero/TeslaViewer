@@ -362,20 +362,23 @@ MainWindow::_BuildUI()
 	BView* transport = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_SMALL_SPACING)
 		.Add(fPlayBtn)
 		.Add(fAlarmBtn)
-		.Add(fSeek)
 		.Add(fTimeLabel)
+		.AddGlue()
 		.Add(fSpeedField)
 		.Add(snapshotBtn)
 		.Add(fExportBtn)
 		.View();
 
 	// --- right pane -----------------------------------------------
+	// The seek slider sits on its own row so it spans the full width of the
+	// two side-by-side cameras, above the transport buttons.
 	BView* rightPane = BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
 		.Add(fInfoTime)
 		.Add(fInfoLoc)
 		.Add(fInfoReason)
 		.AddStrut(4)
 		.Add(fGridContainer)
+		.Add(fSeek)
 		.Add(transport)
 		.View();
 

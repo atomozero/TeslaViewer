@@ -57,13 +57,21 @@ EventListItem::Update(BView* owner, const BFont* font)
 void
 EventListItem::DrawItem(BView* owner, BRect frame, bool /*complete*/)
 {
+	// Zebra striping: even rows keep the list background (white by default),
+	// odd rows a slightly darker tint (grey). All items share a fixed height,
+	// so the row index is simply the item's top divided by that height.
+	const float itemHeight = kThumbHeight + 2 * kPad;
+	int32 row = (int32)(frame.top / itemHeight + 0.5f);
+	bool oddRow = (row % 2) != 0;
+
 	rgb_color bg, fgPrimary, fgSecondary;
 	if (IsSelected()) {
 		bg = ui_color(B_LIST_SELECTED_BACKGROUND_COLOR);
 		fgPrimary = ui_color(B_LIST_SELECTED_ITEM_TEXT_COLOR);
 		fgSecondary = tint_color(fgPrimary, B_LIGHTEN_1_TINT);
 	} else {
-		bg = ui_color(B_LIST_BACKGROUND_COLOR);
+		rgb_color base = ui_color(B_LIST_BACKGROUND_COLOR);
+		bg = oddRow ? tint_color(base, 1.08) : base;
 		fgPrimary = ui_color(B_LIST_ITEM_TEXT_COLOR);
 		fgSecondary = tint_color(fgPrimary, B_LIGHTEN_2_TINT);
 	}
