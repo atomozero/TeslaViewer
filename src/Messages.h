@@ -31,7 +31,8 @@ enum {
 	kMsgOpenEventFolder  = 'oevf',
 	kMsgShortcuts        = 'shct',
 	kMsgScanDone         = 'scdn',	// background folder scan finished
-	kMsgExportEvent      = 'expe'	// export the whole event as one 4-up MP4
+	kMsgExportEvent      = 'expe',	// export the whole event as one 4-up MP4
+	kMsgDeleteEvent      = 'dele'	// delete the current event folder
 };
 
 #endif

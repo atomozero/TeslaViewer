@@ -209,6 +209,9 @@ MainWindow::_BuildUI()
 	fLoopItem = new BMenuItem(B_TRANSLATE("Loop event"),
 		new BMessage(kMsgToggleLoop), 'L');
 	playMenu->AddItem(fLoopItem);
+	playMenu->AddSeparatorItem();
+	playMenu->AddItem(new BMenuItem(B_TRANSLATE("Delete event..."),
+		new BMessage(kMsgDeleteEvent)));
 	fMenuBar->AddItem(playMenu);
 
 	// --- sidebar: search + date filter + event list ---------------
@@ -653,6 +656,65 @@ MainWindow::_OpenEventFolder()
 	if (get_ref_for_path(fEvents[fCurrentEvent].folderPath.String(), &ref)
 			== B_OK)
 		be_roster->Launch(&ref);
+}
+
+
+// Recursively remove a directory and everything under it.
+static status_t
+DeleteRecursive(const char* path)
+{
+	BEntry entry(path);
+	if (entry.InitCheck() != B_OK)
+		return B_ERROR;
+	if (entry.IsDirectory()) {
+		BDirectory dir(&entry);
+		BEntry child;
+		while (dir.GetNextEntry(&child) == B_OK) {
+			BPath p;
+			if (child.GetPath(&p) == B_OK)
+				DeleteRecursive(p.Path());
+		}
+	}
+	return entry.Remove();
+}
+
+
+void
+MainWindow::_DeleteCurrentEvent()
+{
+	if (fCurrentEvent < 0 || (size_t)fCurrentEvent >= fEvents.size())
+		return;
+
+	BString folder = fEvents[fCurrentEvent].folderPath;
+	BString msg = B_TRANSLATE("Permanently delete this event and all its "
+		"clips?\n\n");
+	msg << folder;
+
+	BAlert* a = new BAlert(B_TRANSLATE("Delete event"), msg.String(),
+		B_TRANSLATE("Cancel"), B_TRANSLATE("Delete"), NULL,
+		B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+	a->SetShortcut(0, B_ESCAPE);
+	if (a->Go() != 1)
+		return;	// user chose Cancel
+
+	if (fPlaying) _TogglePlay();
+	// Release the open media files inside the folder before deleting it.
+	for (int i = 0; i < CAM_COUNT; i++)
+		fCamView[i]->Unload();
+
+	if (DeleteRecursive(folder.String()) != B_OK) {
+		(new BAlert(B_TRANSLATE("Delete event"),
+			B_TRANSLATE("Could not delete the event folder "
+				"(is the drive read-only?)."),
+			B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+			B_WARNING_ALERT))->Go();
+		return;
+	}
+
+	fEvents.erase(fEvents.begin() + fCurrentEvent);
+	fCurrentEvent = -1;
+	fCurrentClip = -1;
+	_RebuildEventList();
 }
 
 
@@ -1441,6 +1503,10 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgOpenEventFolder:
 			_OpenEventFolder();
+			break;
+
+		case kMsgDeleteEvent:
+			_DeleteCurrentEvent();
 			break;
 
 		case kMsgShortcuts:

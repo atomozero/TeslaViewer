@@ -61,6 +61,7 @@ private:
 			void			_StepFrame(int32 dir);	// -1 back, +1 forward
 			void			_SeekGlobal(bigtime_t global);
 			void			_OpenEventFolder();
+			void			_DeleteCurrentEvent();
 			void			_ShowShortcuts();
 			void			_OnSeekGlobal();
 			void			_OnSpeed();
