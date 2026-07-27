@@ -80,6 +80,22 @@ make clean           # remove all build artifacts
 
 The Makefile tracks header dependencies (`-MMD -MP`), so changing a `.h` triggers a proper rebuild of the `.cpp` files that include it.
 
+## Translations
+
+The UI strings are wrapped with the Haiku Locale Kit (`B_TRANSLATE`), so
+TeslaViewer can be localized without touching the code. The English source
+catalog and an Italian translation live in `locales/`.
+
+```
+make catkeys           # re-extract translatable strings -> locales/en.catkeys
+make catalogs          # compile every locales/<lang>.catkeys -> <lang>.catalog
+make install-catalogs  # install them for the current user
+```
+
+To add a language, copy `locales/en.catkeys` to `locales/<lang>.catkeys`,
+translate the last column of each line, then run `make install-catalogs`.
+The active language follows the Haiku *Locale* preferences.
+
 ## Tesla folder layout
 
 Each event is a directory containing the 4 MP4 streams for every recorded minute plus `event.json` and `thumb.png`:

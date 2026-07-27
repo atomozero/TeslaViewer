@@ -21,3 +21,6 @@ test_*.mp4
 
 # Haiku-specific
 *.bak
+
+# Compiled locale catalogs (built from locales/*.catkeys via `make catalogs`)
+locales/*.catalog

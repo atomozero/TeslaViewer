@@ -14,6 +14,7 @@
 #include <Alert.h>
 #include <Application.h>
 #include <Bitmap.h>
+#include <Catalog.h>
 #include <BitmapStream.h>
 #include <Box.h>
 #include <Button.h>
@@ -53,9 +54,13 @@
 #include <ctime>
 
 
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "MainWindow"
+
+
 MainWindow::MainWindow(const char* root)
 	:
-	BWindow(BRect(40, 40, 1200, 740), "Tesla Sentry Viewer",
+	BWindow(BRect(40, 40, 1200, 740), B_TRANSLATE("Tesla Sentry Viewer"),
 		B_TITLED_WINDOW, B_QUIT_ON_WINDOW_CLOSE | B_AUTO_UPDATE_SIZE_LIMITS),
 	fFolderPanel(NULL),
 	fExportPanel(NULL),
@@ -163,40 +168,40 @@ MainWindow::_BuildUI()
 {
 	// --- menu bar -------------------------------------------------
 	fMenuBar = new BMenuBar("menuBar");
-	BMenu* fileMenu = new BMenu("File");
-	fileMenu->AddItem(new BMenuItem("Open folder...",
+	BMenu* fileMenu = new BMenu(B_TRANSLATE("File"));
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Open folder..."),
 		new BMessage(kMsgOpenFolderDialog), 'O'));
-	fileMenu->AddItem(new BMenuItem("Rescan",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Rescan"),
 		new BMessage(kMsgRescan), 'R'));
-	fileMenu->AddItem(new BMenuItem("Camera mapping...",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Camera mapping..."),
 		new BMessage(kMsgOpenCameraMap)));
-	fileMenu->AddItem(new BMenuItem("Map of events...",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Map of events..."),
 		new BMessage(kMsgOpenMap), 'M'));
-	fileMenu->AddItem(new BMenuItem("Open event folder in Tracker",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Open event folder in Tracker"),
 		new BMessage(kMsgOpenEventFolder)));
 	fileMenu->AddSeparatorItem();
-	fileMenu->AddItem(new BMenuItem("Snapshot",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Snapshot"),
 		new BMessage(kMsgSnapshot)));
-	fileMenu->AddItem(new BMenuItem("Export 4-up...",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Export 4-up..."),
 		new BMessage(kMsgExport)));
 	fileMenu->AddSeparatorItem();
-	fileMenu->AddItem(new BMenuItem("Keyboard shortcuts...",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Keyboard shortcuts..."),
 		new BMessage(kMsgShortcuts)));
-	fileMenu->AddItem(new BMenuItem("About TeslaViewer...",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("About TeslaViewer..."),
 		new BMessage(kMsgAbout)));
 	fileMenu->AddSeparatorItem();
-	fileMenu->AddItem(new BMenuItem("Quit",
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Quit"),
 		new BMessage(B_QUIT_REQUESTED), 'Q'));
 	fMenuBar->AddItem(fileMenu);
 
 	// --- playback menu --------------------------------------------
-	BMenu* playMenu = new BMenu("Playback");
-	playMenu->AddItem(new BMenuItem("Previous event",
+	BMenu* playMenu = new BMenu(B_TRANSLATE("Playback"));
+	playMenu->AddItem(new BMenuItem(B_TRANSLATE("Previous event"),
 		new BMessage(kMsgPrevEvent), '['));
-	playMenu->AddItem(new BMenuItem("Next event",
+	playMenu->AddItem(new BMenuItem(B_TRANSLATE("Next event"),
 		new BMessage(kMsgNextEvent), ']'));
 	playMenu->AddSeparatorItem();
-	fLoopItem = new BMenuItem("Loop event",
+	fLoopItem = new BMenuItem(B_TRANSLATE("Loop event"),
 		new BMessage(kMsgToggleLoop), 'L');
 	playMenu->AddItem(fLoopItem);
 	fMenuBar->AddItem(playMenu);
@@ -206,23 +211,23 @@ MainWindow::_BuildUI()
 		new BMessage(kMsgSearchChanged));
 	fSearchText->SetModificationMessage(new BMessage(kMsgSearchChanged));
 
-	fDateMenu = new BMenu("Period");
+	fDateMenu = new BMenu(B_TRANSLATE("Period"));
 	fDateMenu->SetRadioMode(true);
 	fDateMenu->SetLabelFromMarked(true);
 	struct { const char* label; int32 days; } periods[] = {
-		{"All time",      0},
-		{"Last 7 days",   7},
-		{"Last 30 days",  30},
-		{"Last 365 days", 365},
+		{B_TRANSLATE_MARK("All time"),      0},
+		{B_TRANSLATE_MARK("Last 7 days"),   7},
+		{B_TRANSLATE_MARK("Last 30 days"),  30},
+		{B_TRANSLATE_MARK("Last 365 days"), 365},
 	};
 	for (size_t i = 0; i < sizeof(periods) / sizeof(periods[0]); i++) {
 		BMessage* m = new BMessage(kMsgDateFilterChanged);
 		m->AddInt32("days", periods[i].days);
-		BMenuItem* it = new BMenuItem(periods[i].label, m);
+		BMenuItem* it = new BMenuItem(B_TRANSLATE(periods[i].label), m);
 		if (i == 0) it->SetMarked(true);
 		fDateMenu->AddItem(it);
 	}
-	fDateField = new BMenuField("dateField", "Period:", fDateMenu);
+	fDateField = new BMenuField("dateField", B_TRANSLATE("Period:"), fDateMenu);
 
 	fEventList = new BListView("eventList", B_SINGLE_SELECTION_LIST);
 	fEventList->SetSelectionMessage(new BMessage(kMsgEventSelected));
@@ -230,16 +235,16 @@ MainWindow::_BuildUI()
 		0, false, true);
 	listScroll->SetExplicitMinSize(BSize(300, 200));
 
-	BButton* rescanBtn = new BButton("rescan", "Rescan",
+	BButton* rescanBtn = new BButton("rescan", B_TRANSLATE("Rescan"),
 		new BMessage(kMsgRescan));
 
 	BBox* sideBox = new BBox("sideBox");
-	sideBox->SetLabel("Events");
+	sideBox->SetLabel(B_TRANSLATE("Events"));
 	BLayoutBuilder::Group<>(sideBox, B_VERTICAL, B_USE_SMALL_SPACING)
 		.SetInsets(B_USE_SMALL_INSETS, B_USE_BIG_INSETS,
 			B_USE_SMALL_INSETS, B_USE_SMALL_INSETS)
 		.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
-			.Add(new BStringView("searchLabel", "Search:"))
+			.Add(new BStringView("searchLabel", B_TRANSLATE("Search:")))
 			.Add(fSearchText)
 		.End()
 		.Add(fDateField)
@@ -263,27 +268,28 @@ MainWindow::_BuildUI()
 	fCamItem[CAM_RIGHT] = gridLayout->AddView(fCamView[CAM_RIGHT], 1, 1);
 
 	// --- info bar -------------------------------------------------
-	fInfoTime   = new BStringView("infoTime",   "No event selected");
+	fInfoTime   = new BStringView("infoTime",   B_TRANSLATE("No event selected"));
 	fInfoLoc    = new ClickableStringView("infoLoc", "");
 	fInfoReason = new BStringView("infoReason", "");
 	BFont bold(be_bold_font);
 	fInfoTime->SetFont(&bold);
 
 	// --- transport bar --------------------------------------------
-	fPlayBtn = new BButton("playBtn", "Play", new BMessage(kMsgPlayPause));
-	fAlarmBtn = new BButton("alarmBtn", "Go to alarm",
+	fPlayBtn = new BButton("playBtn", B_TRANSLATE("Play"),
+		new BMessage(kMsgPlayPause));
+	fAlarmBtn = new BButton("alarmBtn", B_TRANSLATE("Go to alarm"),
 		new BMessage(kMsgGoToAlarm));
-	fExportBtn = new BButton("exportBtn", "Export 4-up...",
+	fExportBtn = new BButton("exportBtn", B_TRANSLATE("Export 4-up..."),
 		new BMessage(kMsgExport));
 
-	BButton* snapshotBtn = new BButton("snapshotBtn", "Snapshot",
+	BButton* snapshotBtn = new BButton("snapshotBtn", B_TRANSLATE("Snapshot"),
 		new BMessage(kMsgSnapshot));
 
 	fSeek = new TimelineSlider("seek", new BMessage(kMsgSeek));
 
 	fTimeLabel = new BStringView("timeLabel", "00:00 / 00:00");
 
-	fSpeedMenu = new BMenu("Speed");
+	fSpeedMenu = new BMenu(B_TRANSLATE("Speed"));
 	fSpeedMenu->SetRadioMode(true);
 	fSpeedMenu->SetLabelFromMarked(true);
 	const float speeds[] = {0.25f, 0.5f, 1.0f, 2.0f, 4.0f};
@@ -296,7 +302,7 @@ MainWindow::_BuildUI()
 		if (speeds[i] == fSpeed) it->SetMarked(true);
 		fSpeedMenu->AddItem(it);
 	}
-	fSpeedField = new BMenuField("speedField", "Speed:", fSpeedMenu);
+	fSpeedField = new BMenuField("speedField", B_TRANSLATE("Speed:"), fSpeedMenu);
 
 	BView* transport = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_SMALL_SPACING)
 		.Add(fPlayBtn)
@@ -392,7 +398,8 @@ MainWindow::_RebuildEventList()
 
 	if (fFilteredIndices.empty()) {
 		fInfoTime->SetText(fEvents.empty()
-			? "No events found" : "No events match the filter");
+			? B_TRANSLATE("No events found")
+			: B_TRANSLATE("No events match the filter"));
 		fInfoLoc->SetText("");
 		fInfoReason->SetText("");
 		return;
@@ -566,7 +573,8 @@ MainWindow::_OpenEventFolder()
 void
 MainWindow::_ShowShortcuts()
 {
-	(new BAlert("Keyboard shortcuts",
+	(new BAlert(B_TRANSLATE("Keyboard shortcuts"),
+		B_TRANSLATE(
 		"Space\tPlay / pause\n"
 		"A / Up\tGo to the alarm instant\n"
 		"F\tToggle fullscreen on the focused camera\n"
@@ -575,8 +583,9 @@ MainWindow::_ShowShortcuts()
 		", / .\tStep one frame back / forward (paused)\n"
 		"[ / ]\tPrevious / next event\n"
 		"L\tToggle loop\n"
-		"S\tSnapshot the active camera\n",
-		"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_INFO_ALERT))->Go();
+		"S\tSnapshot the active camera\n"),
+		B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+		B_INFO_ALERT))->Go();
 }
 
 
@@ -601,14 +610,14 @@ MainWindow::_TogglePlay()
 	if (fPlaying) {
 		fController->Stop();
 		fPlaying = false;
-		fPlayBtn->SetLabel("Play");
+		fPlayBtn->SetLabel(B_TRANSLATE("Play"));
 	} else {
 		float fps = fCamView[CAM_FRONT]->FrameRate();
 		if (fps <= 0) fps = 30.0f;
 		_Anchor();
 		fController->Start(fps, fSpeed);
 		fPlaying = true;
-		fPlayBtn->SetLabel("Pause");
+		fPlayBtn->SetLabel(B_TRANSLATE("Pause"));
 	}
 }
 
@@ -764,13 +773,14 @@ MainWindow::_UpdateInfo()
 	}
 	fInfoLoc->SetText(line2.String());
 
-	BString line3 = "Reason: ";
-	line3 << (ev.reason.IsEmpty() ? "(unknown)" : ev.reason.String());
+	BString line3 = B_TRANSLATE("Reason: ");
+	line3 << (ev.reason.IsEmpty()
+		? B_TRANSLATE("(unknown)") : ev.reason.String());
 	if (ev.camera >= 0) {
 		int g = fSettings.CameraToGrid(ev.camera);
 		const char* name = (g >= 0 && g < CAM_COUNT)
-			? CameraName((CameraId)g) : "(unknown)";
-		line3 << "    Trigger camera: " << name;
+			? CameraName((CameraId)g) : B_TRANSLATE("(unknown)");
+		line3 << "    " << B_TRANSLATE("Trigger camera: ") << name;
 		line3 << " (id " << ev.camera << ")";
 	}
 	fInfoReason->SetText(line3.String());
@@ -852,7 +862,8 @@ MainWindow::_SaveSnapshot()
 	int32 cam = _SnapshotCamera();
 	BBitmap* src = fCamView[cam]->CurrentFrame();
 	if (src == NULL || !src->IsValid() || fCurrentEvent < 0) {
-		(new BAlert("Snapshot", "No frame available.", "OK"))->Go();
+		(new BAlert(B_TRANSLATE("Snapshot"),
+			B_TRANSLATE("No frame available."), B_TRANSLATE("OK")))->Go();
 		return;
 	}
 
@@ -906,13 +917,15 @@ MainWindow::_SaveSnapshot()
 	if (s == B_OK) {
 		BNotification note(B_INFORMATION_NOTIFICATION);
 		note.SetGroup("TeslaViewer");
-		note.SetTitle("Snapshot saved");
+		note.SetTitle(B_TRANSLATE("Snapshot saved"));
 		note.SetContent(savedPath.String());
 		note.Send();
 	} else {
-		(new BAlert("Snapshot",
-			"Could not save the snapshot (destination not writable).",
-			"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go();
+		(new BAlert(B_TRANSLATE("Snapshot"),
+			B_TRANSLATE("Could not save the snapshot "
+				"(destination not writable)."),
+			B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+			B_WARNING_ALERT))->Go();
 	}
 }
 
@@ -1110,19 +1123,21 @@ MainWindow::_ExportCurrentClip()
 	const Clip& c = fEvents[fCurrentEvent].clips[fCurrentClip];
 	for (int i = 0; i < CAM_COUNT; i++) {
 		if (c.path[i].IsEmpty()) {
-			(new BAlert("Export",
-				"This clip is missing one of the 4 cameras; cannot export.",
-				"OK"))->Go();
+			(new BAlert(B_TRANSLATE("Export"),
+				B_TRANSLATE("This clip is missing one of the 4 cameras; "
+					"cannot export."),
+				B_TRANSLATE("OK")))->Go();
 			return;
 		}
 	}
 
 	if (!HasFfmpeg()) {
-		(new BAlert("Export",
-			"ffmpeg was not found on your system.\n\n"
+		(new BAlert(B_TRANSLATE("Export"),
+			B_TRANSLATE("ffmpeg was not found on your system.\n\n"
 			"Install the 'ffmpeg6' package from HaikuDepot to enable "
-			"the 4-up MP4 export.",
-			"OK", NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go();
+			"the 4-up MP4 export."),
+			B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+			B_WARNING_ALERT))->Go();
 		return;
 	}
 
@@ -1194,15 +1209,18 @@ MainWindow::_StartExport(const char* outPath)
 		B_LOW_PRIORITY, job);
 	if (t < B_OK) {
 		delete job;
-		(new BAlert("Export", "Could not start the export thread.",
-			"OK"))->Go();
+		(new BAlert(B_TRANSLATE("Export"),
+			B_TRANSLATE("Could not start the export thread."),
+			B_TRANSLATE("OK")))->Go();
 		return;
 	}
 	resume_thread(t);
 
-	BString info = "Exporting in the background to:\n";
-	info << out << "\n\nYou will be notified when it finishes.";
-	(new BAlert("Export", info.String(), "OK"))->Go();
+	BString info = B_TRANSLATE("Exporting in the background to:\n");
+	info << out << "\n\n"
+		<< B_TRANSLATE("You will be notified when it finishes.");
+	(new BAlert(B_TRANSLATE("Export"), info.String(),
+		B_TRANSLATE("OK")))->Go();
 }
 
 
@@ -1285,13 +1303,13 @@ MainWindow::MessageReceived(BMessage* msg)
 			msg->FindString("log", &log);
 			BString info;
 			if (ok) {
-				info << "Export complete:\n" << (out ? out : "");
+				info << B_TRANSLATE("Export complete:\n") << (out ? out : "");
 			} else {
-				info << "Export failed.\n\nSee the ffmpeg log:\n"
+				info << B_TRANSLATE("Export failed.\n\nSee the ffmpeg log:\n")
 					<< (log ? log : "");
 			}
-			(new BAlert("Export", info.String(), "OK", NULL, NULL,
-				B_WIDTH_AS_USUAL,
+			(new BAlert(B_TRANSLATE("Export"), info.String(),
+				B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
 				ok ? B_INFO_ALERT : B_WARNING_ALERT))->Go();
 			break;
 		}
@@ -1395,8 +1413,8 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgAbout:
 		{
-			BAlert* alert = new BAlert("About TeslaViewer",
-				"TeslaViewer for Haiku v1.0.0\n\n"
+			BAlert* alert = new BAlert(B_TRANSLATE("About TeslaViewer"),
+				B_TRANSLATE("TeslaViewer for Haiku v1.0.0\n\n"
 				"Native viewer for Tesla Sentry and Dashcam clips.\n"
 				"4 cameras in sync, GPS map, alarm marker,\n"
 				"snapshots and 4-up MP4 export.\n\n"
@@ -1404,8 +1422,8 @@ MainWindow::MessageReceived(BMessage* msg)
 				"https://github.com/atomozero/TeslaViewer\n\n"
 				"This software may contain\n"
 				"traces of peanuts and LLM.\n\n"
-				"MIT License",
-				"OK", NULL, NULL,
+				"MIT License"),
+				B_TRANSLATE("OK"), NULL, NULL,
 				B_WIDTH_AS_USUAL, B_INFO_ALERT);
 			alert->Go();
 			break;
