@@ -6,6 +6,7 @@
 #include "MapWindow.h"
 #include "Messages.h"
 #include "PlaybackController.h"
+#include "PreferencesWindow.h"
 #include "TimelineSlider.h"
 #include "VideoView.h"
 
@@ -178,6 +179,8 @@ MainWindow::_BuildUI()
 		new BMessage(kMsgRescan), 'R'));
 	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Camera mapping..."),
 		new BMessage(kMsgOpenCameraMap)));
+	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Settings..."),
+		new BMessage(kMsgOpenPrefs)));
 	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Map of events..."),
 		new BMessage(kMsgOpenMap), 'M'));
 	fileMenu->AddItem(new BMenuItem(B_TRANSLATE("Open event folder in Tracker"),
@@ -1026,9 +1029,11 @@ MainWindow::_SaveSnapshot()
 	BString fileName;
 	fileName << "snapshot_" << camName << "_" << wall << ".png";
 
-	// Prefer the event folder, but fall back to the Desktop when it is not
-	// writable (Tesla USB drives are frequently mounted read-only).
+	// Prefer the user's snapshot folder if set, then the event folder, then
+	// the Desktop (Tesla USB drives are frequently mounted read-only).
 	std::vector<BString> dirs;
+	if (!fSettings.snapshotDir.IsEmpty())
+		dirs.push_back(fSettings.snapshotDir);
 	dirs.push_back(fEvents[fCurrentEvent].folderPath);
 	BPath desktop;
 	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK)
@@ -1313,7 +1318,8 @@ MainWindow::_BuildExportCommand(const Event& ev, int32 clipIndex,
 		cmd << " -filter_complex " << fc;
 	}
 
-	cmd << " -map '[v]' -c:v mpeg4 -q:v 5 ";
+	int quality = fSettings.exportQuality > 0 ? fSettings.exportQuality : 5;
+	cmd << " -map '[v]' -c:v mpeg4 -q:v " << quality << " ";
 	cmd << "'" << out << "'";
 	cmd << " >'" << logPath << "' 2>&1";
 	return cmd;
@@ -1356,10 +1362,15 @@ MainWindow::_ExportCurrentClip()
 		fExportPanel = new BFilePanel(B_SAVE_PANEL, &me, NULL, 0, false,
 			new BMessage(kMsgExportSave));
 	}
-	BPath desktop;
-	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK) {
+	BString exDir = fSettings.exportDir;
+	if (exDir.IsEmpty()) {
+		BPath desktop;
+		if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK)
+			exDir = desktop.Path();
+	}
+	if (!exDir.IsEmpty()) {
 		entry_ref ref;
-		if (get_ref_for_path(desktop.Path(), &ref) == B_OK)
+		if (get_ref_for_path(exDir.String(), &ref) == B_OK)
 			fExportPanel->SetPanelDirectory(&ref);
 	}
 	BString defName;
@@ -1409,10 +1420,15 @@ MainWindow::_ExportEvent()
 		fExportPanel = new BFilePanel(B_SAVE_PANEL, &me, NULL, 0, false,
 			new BMessage(kMsgExportSave));
 	}
-	BPath desktop;
-	if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK) {
+	BString exDir = fSettings.exportDir;
+	if (exDir.IsEmpty()) {
+		BPath desktop;
+		if (find_directory(B_DESKTOP_DIRECTORY, &desktop) == B_OK)
+			exDir = desktop.Path();
+	}
+	if (!exDir.IsEmpty()) {
 		entry_ref ref;
-		if (get_ref_for_path(desktop.Path(), &ref) == B_OK)
+		if (get_ref_for_path(exDir.String(), &ref) == B_OK)
 			fExportPanel->SetPanelDirectory(&ref);
 	}
 	BString defName;
@@ -1629,6 +1645,19 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgOpenFolderDialog:
 			_OpenFolderDialog();
+			break;
+
+		case kMsgOpenPrefs:
+		{
+			PreferencesWindow* w = new PreferencesWindow(
+				BMessenger(this), &fSettings);
+			w->Show();
+			break;
+		}
+
+		case kMsgPrefsChanged:
+			// Snapshot/export destinations and quality are read on demand;
+			// nothing to refresh live here.
 			break;
 
 		case kMsgOpenCameraMap:

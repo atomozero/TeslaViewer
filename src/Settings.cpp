@@ -18,7 +18,10 @@ Settings::Settings()
 	path("/boot/home/Desktop/Tesla"),
 	frame(40, 40, 1200, 740),
 	speed(1.0f),
-	frameValid(false)
+	frameValid(false),
+	snapshotDir(""),
+	exportDir(""),
+	exportQuality(5)
 {
 }
 
@@ -58,6 +61,16 @@ Settings::Load()
 	if (msg.FindFloat("speed", &s) == B_OK && s > 0)
 		speed = s;
 
+	BString sd;
+	if (msg.FindString("snapshotDir", &sd) == B_OK)
+		snapshotDir = sd;
+	BString ed;
+	if (msg.FindString("exportDir", &ed) == B_OK)
+		exportDir = ed;
+	int32 q = 0;
+	if (msg.FindInt32("exportQuality", &q) == B_OK && q > 0)
+		exportQuality = q;
+
 	cameraMap.clear();
 	BMessage cmap;
 	if (msg.FindMessage("cameraMap", &cmap) == B_OK) {
@@ -82,6 +95,9 @@ Settings::Save()
 	msg.AddString("path", path);
 	msg.AddRect("frame", frame);
 	msg.AddFloat("speed", speed);
+	msg.AddString("snapshotDir", snapshotDir);
+	msg.AddString("exportDir", exportDir);
+	msg.AddInt32("exportQuality", exportQuality);
 
 	BMessage cmap;
 	for (const auto& kv : cameraMap) {

@@ -24,6 +24,9 @@ public:
 			BRect			frame;
 			float			speed;
 			bool			frameValid;
+			BString			snapshotDir;	// empty = event folder + Desktop
+			BString			exportDir;		// empty = Desktop
+			int32			exportQuality;	// ffmpeg mpeg4 -q:v (lower=better)
 			std::map<int32, int32>	cameraMap;	// id -> grid (-1 = unset)
 };
 

@@ -32,7 +32,9 @@ enum {
 	kMsgShortcuts        = 'shct',
 	kMsgScanDone         = 'scdn',	// background folder scan finished
 	kMsgExportEvent      = 'expe',	// export the whole event as one 4-up MP4
-	kMsgDeleteEvent      = 'dele'	// delete the current event folder
+	kMsgDeleteEvent      = 'dele',	// delete the current event folder
+	kMsgOpenPrefs        = 'oprf',	// open the preferences window
+	kMsgPrefsChanged     = 'prfc'	// preferences were applied
 };
 
 #endif
