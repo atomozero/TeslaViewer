@@ -23,7 +23,8 @@ enum {
 	kMsgMapClosed        = 'mclo',
 	kMsgAbout            = 'abou',
 	kMsgExportSave       = 'exsv',	// B_SAVE_REQUESTED from the export panel
-	kMsgExportDone       = 'exdn'	// background ffmpeg job finished
+	kMsgExportDone       = 'exdn',	// background ffmpeg job finished
+	kMsgSearchApply      = 'srap'	// debounced search timer fired
 };
 
 #endif

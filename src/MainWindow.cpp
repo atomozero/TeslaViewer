@@ -34,6 +34,7 @@
 #include <OS.h>
 #include <MenuField.h>
 #include <MenuItem.h>
+#include <MessageRunner.h>
 #include <Notification.h>
 #include <Path.h>
 #include <ScrollView.h>
@@ -57,6 +58,7 @@ MainWindow::MainWindow(const char* root)
 		B_TITLED_WINDOW, B_QUIT_ON_WINDOW_CLOSE | B_AUTO_UPDATE_SIZE_LIMITS),
 	fFolderPanel(NULL),
 	fExportPanel(NULL),
+	fSearchDebounce(NULL),
 	fExportEvent(-1),
 	fExportClip(-1),
 	fMenuBar(NULL),
@@ -114,6 +116,7 @@ MainWindow::~MainWindow()
 	delete fController;
 	delete fFolderPanel;
 	delete fExportPanel;
+	delete fSearchDebounce;
 }
 
 
@@ -1151,6 +1154,23 @@ MainWindow::MessageReceived(BMessage* msg)
 		}
 
 		case kMsgSearchChanged:
+		{
+			// Coalesce rapid typing: (re)arm a one-shot timer and only
+			// rebuild the list once the user pauses.
+			delete fSearchDebounce;
+			BMessage apply(kMsgSearchApply);
+			fSearchDebounce = new BMessageRunner(BMessenger(this),
+				&apply, 250000, 1);
+			break;
+		}
+
+		case kMsgSearchApply:
+			delete fSearchDebounce;
+			fSearchDebounce = NULL;
+			if (fPlaying) _TogglePlay();
+			_RebuildEventList();
+			break;
+
 		case kMsgDateFilterChanged:
 			if (fPlaying) _TogglePlay();
 			_RebuildEventList();

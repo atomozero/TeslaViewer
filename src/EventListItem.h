@@ -20,7 +20,11 @@ public:
 	virtual void			Update(BView* owner, const BFont* font);
 
 private:
+			void			_EnsureThumb();
+
 			BBitmap*		fThumb;
+			BString			fThumbPath;
+			bool			fThumbTried;	// loaded lazily on first draw
 			BString			fLine1;
 			BString			fLine2;
 };

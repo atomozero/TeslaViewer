@@ -17,17 +17,32 @@ EventListItem::EventListItem(const char* thumbPath,
 		const char* line1, const char* line2)
 	:
 	fThumb(NULL),
+	fThumbPath(thumbPath ? thumbPath : ""),
+	fThumbTried(false),
 	fLine1(line1 ? line1 : ""),
 	fLine2(line2 ? line2 : "")
 {
-	if (thumbPath != NULL && *thumbPath != '\0')
-		fThumb = BTranslationUtils::GetBitmapFile(thumbPath);
 }
 
 
 EventListItem::~EventListItem()
 {
 	delete fThumb;
+}
+
+
+// Decode the thumbnail on first draw so a list of hundreds of events (and
+// the rebuilds triggered while typing in the search box) don't each pay
+// the cost of reading every PNG off disk up front; off-screen items are
+// never loaded.
+void
+EventListItem::_EnsureThumb()
+{
+	if (fThumbTried)
+		return;
+	fThumbTried = true;
+	if (fThumbPath.Length() > 0)
+		fThumb = BTranslationUtils::GetBitmapFile(fThumbPath.String());
 }
 
 
@@ -59,6 +74,7 @@ EventListItem::DrawItem(BView* owner, BRect frame, bool /*complete*/)
 	BRect imgRect(frame.left + kPad, frame.top + kPad,
 		frame.left + kPad + kThumbWidth, frame.top + kPad + kThumbHeight);
 
+	_EnsureThumb();
 	if (fThumb != NULL && fThumb->IsValid()) {
 		owner->SetDrawingMode(B_OP_COPY);
 		owner->DrawBitmap(fThumb, fThumb->Bounds(), imgRect);

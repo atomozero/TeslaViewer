@@ -17,6 +17,7 @@ class BMenu;
 class BMenuBar;
 class BMenuField;
 class BMenuItem;
+class BMessageRunner;
 class BSlider;
 class BStringView;
 class BTextControl;
@@ -78,6 +79,7 @@ private:
 			Settings			fSettings;
 			BFilePanel*			fFolderPanel;
 			BFilePanel*			fExportPanel;
+			BMessageRunner*		fSearchDebounce;
 			int32				fExportEvent;	// clip captured when panel opens
 			int32				fExportClip;
 			BMenuBar*			fMenuBar;
