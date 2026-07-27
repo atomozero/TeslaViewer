@@ -1,42 +1,45 @@
-1	English	application/x-vnd.tesla-sentry-viewer	3152595638
+1	English	application/x-vnd.tesla-sentry-viewer	2997764995
 This clip is missing one of the 4 cameras; cannot export.	MainWindow		This clip is missing one of the 4 cameras; cannot export.
 Map of events...	MainWindow		Map of events...
-Snapshot	MainWindow		Snapshot
 Unknown	CameraMappingWindow		Unknown
+Snapshot	MainWindow		Snapshot
 Last 7 days	MainWindow		Last 7 days
 Events	MainWindow		Events
 Export 4-up...	MainWindow		Export 4-up...
 Map tile cache cleared.	PreferencesWindow		Map tile cache cleared.
+Match each Tesla camera id to a tile	CameraMappingWindow		Match each Tesla camera id to a tile
 Period	MainWindow		Period
 Export quality:	PreferencesWindow		Export quality:
 OK	MainWindow		OK
 Snapshot folder:	PreferencesWindow		Snapshot folder:
 Settings...	MainWindow		Settings...
 You will be notified when it finishes.	MainWindow		You will be notified when it finishes.
-Back	CameraMappingWindow		Back
-Speed	MainWindow		Speed
 Delete event	MainWindow		Delete event
+Speed	MainWindow		Speed
+Scanning…	MainWindow		Scanning…
+Back	CameraMappingWindow		Back
 Playback	MainWindow		Playback
 Next event	MainWindow		Next event
 Pause	MainWindow		Pause
+Speed:	MainWindow		Speed:
 Quit	MainWindow		Quit
 Previous event	MainWindow		Previous event
-Speed:	MainWindow		Speed:
-TeslaViewer for Haiku v1.0.0\n\nNative viewer for Tesla Sentry and Dashcam clips.\n4 cameras in sync, GPS map, alarm marker,\nsnapshots and 4-up MP4 export.\n\nby atomozero\nhttps://github.com/atomozero/TeslaViewer\n\nThis software may contain\ntraces of peanuts and LLM.\n\nMIT License	MainWindow		TeslaViewer for Haiku v1.0.0\n\nNative viewer for Tesla Sentry and Dashcam clips.\n4 cameras in sync, GPS map, alarm marker,\nsnapshots and 4-up MP4 export.\n\nby atomozero\nhttps://github.com/atomozero/TeslaViewer\n\nThis software may contain\ntraces of peanuts and LLM.\n\nMIT License
 ffmpeg was not found on your system.\n\nInstall the 'ffmpeg6' package from HaikuDepot to enable the 4-up MP4 export.	MainWindow		ffmpeg was not found on your system.\n\nInstall the 'ffmpeg6' package from HaikuDepot to enable the 4-up MP4 export.
 Camera mapping	CameraMappingWindow		Camera mapping
 Exporting in the background to:\n	MainWindow		Exporting in the background to:\n
+Showing %d of %d events	MainWindow		Showing %d of %d events
 All time	MainWindow		All time
+4 cameras in sync · GPS map · alarm marker · snapshots · 4-up MP4 export	AboutWindow		4 cameras in sync · GPS map · alarm marker · snapshots · 4-up MP4 export
 Trigger camera: 	MainWindow		Trigger camera: 
 Default folder:	PreferencesWindow		Default folder:
 Front	CameraMappingWindow		Front
 Snapshot saved	MainWindow		Snapshot saved
 Reason: 	MainWindow		Reason: 
 Clear map tile cache	PreferencesWindow		Clear map tile cache
-About TeslaViewer	MainWindow		About TeslaViewer
+MIT License · May contain traces of peanuts and LLM.	AboutWindow		MIT License · May contain traces of peanuts and LLM.
 Export	MainWindow		Export
-No events found	MainWindow		No events found
 Cancel	MainWindow		Cancel
+No events found	MainWindow		No events found
 File	MainWindow		File
 Last 365 days	MainWindow		Last 365 days
 Could not save the snapshot (destination not writable).	MainWindow		Could not save the snapshot (destination not writable).
@@ -45,12 +48,16 @@ Space\tPlay / pause\nA / Up\tGo to the alarm instant\nF\tToggle fullscreen on th
 OK	PreferencesWindow		OK
 Browse...	PreferencesWindow		Browse...
 Fit all	MapWindow		Fit all
-Rescan	MainWindow		Rescan
 Open folder...	MainWindow		Open folder...
+Rescan	MainWindow		Rescan
 Medium	PreferencesWindow		Medium
-Delete event...	MainWindow		Delete event...
 Delete	MainWindow		Delete
+Delete event...	MainWindow		Delete event...
+Version 1.1.0  ·  for Haiku	AboutWindow		Version 1.1.0  ·  for Haiku
+Native viewer for Tesla Sentry and Dashcam clips.	AboutWindow		Native viewer for Tesla Sentry and Dashcam clips.
+Default folder, snapshot & export, quality and cache	PreferencesWindow		Default folder, snapshot & export, quality and cache
 Apply	PreferencesWindow		Apply
+by atomozero	AboutWindow		by atomozero
 Could not delete the event folder (is the drive read-only?).	MainWindow		Could not delete the event folder (is the drive read-only?).
 Right repeater	CameraMappingWindow		Right repeater
 Export complete:\n	MainWindow		Export complete:\n
@@ -60,13 +67,16 @@ Pick which physical camera each Tesla id maps to.	CameraMappingWindow		Pick whic
 Quality	PreferencesWindow		Quality
 Keyboard shortcuts...	MainWindow		Keyboard shortcuts...
 No events match the filter	MainWindow		No events match the filter
+%d events	MainWindow		%d events
 High	PreferencesWindow		High
 Export whole event...	MainWindow		Export whole event...
 Cancel	PreferencesWindow		Cancel
+OK	AboutWindow		OK
 Camera id %d:	CameraMappingWindow		Camera id %d:
 Last 30 days	MainWindow		Last 30 days
 Left repeater	CameraMappingWindow		Left repeater
 Tesla Sentry Viewer	MainWindow		Tesla Sentry Viewer
+(no folder)	MainWindow		(no folder)
 Loop event	MainWindow		Loop event
 Preferences	PreferencesWindow		Preferences
 Some clips in this event are missing a camera; cannot export the whole event.	MainWindow		Some clips in this event are missing a camera; cannot export the whole event.
@@ -75,16 +85,17 @@ About TeslaViewer...	MainWindow		About TeslaViewer...
 (unknown)	MainWindow		(unknown)
 Apply	CameraMappingWindow		Apply
 Low	PreferencesWindow		Low
-Camera mapping...	MainWindow		Camera mapping...
 Scanning...	MainWindow		Scanning...
+Camera mapping...	MainWindow		Camera mapping...
 Open event folder in Tracker	MainWindow		Open event folder in Tracker
 Period:	MainWindow		Period:
 Go to alarm	MainWindow		Go to alarm
 No frame available.	MainWindow		No frame available.
+About TeslaViewer	AboutWindow		About TeslaViewer
 Export folder:	PreferencesWindow		Export folder:
 Event map	MapWindow		Event map
 No event selected	MainWindow		No event selected
 Export failed.\n\nSee the ffmpeg log:\n	MainWindow		Export failed.\n\nSee the ffmpeg log:\n
-Cancel	CameraMappingWindow		Cancel
-Play	MainWindow		Play
 Permanently delete this event and all its clips?\n\n	MainWindow		Permanently delete this event and all its clips?\n\n
+Play	MainWindow		Play
+Cancel	CameraMappingWindow		Cancel

@@ -23,6 +23,7 @@ class BStringView;
 class BTextControl;
 class BView;
 class ClickableStringView;
+class HeaderView;
 class MapWindow;
 class VideoView;
 class PlaybackController;
@@ -54,7 +55,6 @@ private:
 			void			_LoadEvent(int32 index);
 			void			_LoadClipInternal(int32 clipIndex);
 			void			_TogglePlay();
-			void			_Anchor();	// reset playback clock to current pos
 			void			_OnTick();
 			void			_SelectRelativeEvent(int32 delta);
 			void			_ToggleLoop();
@@ -81,6 +81,7 @@ private:
 			void			_OpenFolderDialog();
 			void			_SetRoot(const char* path);
 			void			_SaveSettings();
+			void			_UpdateStatus();
 			void			_RebuildEventList();
 			int32			_SnapshotCamera() const;
 			BString			_CurrentWallClock() const;
@@ -97,6 +98,9 @@ private:
 			int32				fExportClip;
 			bool				fExportWholeEvent;
 			BMenuBar*			fMenuBar;
+			HeaderView*			fHeader;
+			BStringView*		fStatusLeft;
+			BStringView*		fStatusRight;
 			BString				fRoot;
 			std::vector<Event>	fEvents;
 			std::vector<int32>	fFilteredIndices;
@@ -131,12 +135,6 @@ private:
 			bool				fScanning;
 			int32				fScanGen;	// invalidates stale scan results
 			int32				fFocusedCam;	// -1 = grid mode
-
-			// Playback clock: maps real elapsed time to the global position
-			// so all four cameras stay locked to one timeline regardless of
-			// their individual frame rates or decode speed.
-			bigtime_t			fClockBaseSystem;	// system_time() at anchor
-			bigtime_t			fClockBaseGlobal;	// global pos at anchor
 };
 
 #endif

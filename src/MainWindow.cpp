@@ -1,8 +1,10 @@
 #include "MainWindow.h"
 
+#include "AboutWindow.h"
 #include "CameraMappingWindow.h"
 #include "ClickableStringView.h"
 #include "EventListItem.h"
+#include "HeaderView.h"
 #include "MapWindow.h"
 #include "Messages.h"
 #include "PlaybackController.h"
@@ -41,6 +43,7 @@
 #include <Path.h>
 #include <Roster.h>
 #include <ScrollView.h>
+#include <SeparatorView.h>
 #include <StringView.h>
 #include <TextControl.h>
 #include <TranslatorFormats.h>
@@ -70,6 +73,9 @@ MainWindow::MainWindow(const char* root)
 	fExportClip(-1),
 	fExportWholeEvent(false),
 	fMenuBar(NULL),
+	fHeader(NULL),
+	fStatusLeft(NULL),
+	fStatusRight(NULL),
 	fCurrentEvent(-1),
 	fCurrentClip(-1),
 	fGridContainer(NULL),
@@ -96,9 +102,7 @@ MainWindow::MainWindow(const char* root)
 	fSeeking(false),
 	fScanning(false),
 	fScanGen(0),
-	fFocusedCam(-1),
-	fClockBaseSystem(0),
-	fClockBaseGlobal(0)
+	fFocusedCam(-1)
 {
 	for (int i = 0; i < CAM_COUNT; i++) {
 		fCamView[i] = NULL;
@@ -164,6 +168,46 @@ MainWindow::_SaveSettings()
 	fSettings.speed = fSpeed;
 	if (!fSettings.frameValid) fSettings.frame = Frame();
 	fSettings.Save();
+}
+
+
+void
+MainWindow::_UpdateStatus()
+{
+	if (fHeader == NULL) return;
+
+	int32 total = (int32)fEvents.size();
+	int32 shown = (int32)fFilteredIndices.size();
+
+	if (fScanning) {
+		fHeader->SetStatus(B_TRANSLATE("Scanning\xE2\x80\xA6"));
+		if (fStatusLeft != NULL)
+			fStatusLeft->SetText(B_TRANSLATE("Scanning\xE2\x80\xA6"));
+	} else if (total == 0) {
+		fHeader->SetStatus(B_TRANSLATE("No events found"), false, false);
+		if (fStatusLeft != NULL)
+			fStatusLeft->SetText(B_TRANSLATE("No events found"));
+	} else {
+		BString head;
+		head.SetToFormat(B_TRANSLATE("%d events"), (int)total);
+		fHeader->SetStatus(head.String(), true, false);
+
+		if (fStatusLeft != NULL) {
+			BString left;
+			if (shown < total) {
+				left.SetToFormat(B_TRANSLATE("Showing %d of %d events"),
+					(int)shown, (int)total);
+			} else {
+				left = head;
+			}
+			fStatusLeft->SetText(left.String());
+		}
+	}
+
+	if (fStatusRight != NULL) {
+		fStatusRight->SetText(fRoot.IsEmpty()
+			? B_TRANSLATE("(no folder)") : fRoot.String());
+	}
 }
 
 
@@ -335,14 +379,40 @@ MainWindow::_BuildUI()
 		.Add(transport)
 		.View();
 
+	// --- hero header (LocalSend style) ----------------------------
+	fHeader = new HeaderView(B_TRANSLATE("Tesla Sentry Viewer"));
+
+	// --- bottom status bar ----------------------------------------
+	fStatusLeft = new BStringView("statusLeft", "");
+	fStatusRight = new BStringView("statusRight", "");
+	BFont smallFont(be_plain_font);
+	smallFont.SetSize(be_plain_font->Size() - 1);
+	rgb_color muted = tint_color(ui_color(B_PANEL_TEXT_COLOR), 0.6);
+	fStatusLeft->SetFont(&smallFont);
+	fStatusRight->SetFont(&smallFont);
+	fStatusLeft->SetHighColor(muted);
+	fStatusRight->SetHighColor(muted);
+	fStatusRight->SetAlignment(B_ALIGN_RIGHT);
+
 	// --- root layout ----------------------------------------------
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(fMenuBar)
-		.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
-			.SetInsets(B_USE_SMALL_INSETS)
+		.Add(fHeader)
+		.AddGroup(B_HORIZONTAL, B_USE_HALF_ITEM_SPACING)
+			.SetInsets(B_USE_WINDOW_INSETS)
 			.Add(sideBox, 0.25f)
 			.Add(rightPane, 0.75f)
+		.End()
+		.Add(new BSeparatorView(B_HORIZONTAL))
+		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
+			.SetInsets(B_USE_WINDOW_INSETS, B_USE_HALF_ITEM_SPACING,
+				B_USE_WINDOW_INSETS, B_USE_HALF_ITEM_SPACING)
+			.Add(fStatusLeft)
+			.AddGlue()
+			.Add(fStatusRight)
 		.End();
+
+	_UpdateStatus();
 }
 
 
@@ -392,6 +462,7 @@ MainWindow::_Rescan()
 	fInfoTime->SetText(B_TRANSLATE("Scanning..."));
 	fInfoLoc->SetText("");
 	fInfoReason->SetText("");
+	_UpdateStatus();
 
 	ScanJob* job = new ScanJob;
 	job->target = BMessenger(this);
@@ -433,6 +504,14 @@ MainWindow::_OnScanDone(BMessage* msg)
 		delete result;
 	}
 	_RebuildEventList();
+
+	// Debug hook for CPU measurement: TV_AUTOPLAY=1 loops playback as soon
+	// as the first event is loaded, so the app can be driven headlessly.
+	if (getenv("TV_AUTOPLAY") != NULL && fCurrentEvent >= 0 && !fPlaying) {
+		fLoop = true;
+		if (fLoopItem != NULL) fLoopItem->SetMarked(true);
+		PostMessage(kMsgPlayPause);
+	}
 }
 
 
@@ -487,6 +566,8 @@ MainWindow::_RebuildEventList()
 			line1.String(), line2.String()));
 		fFilteredIndices.push_back((int32)i);
 	}
+
+	_UpdateStatus();
 
 	if (fFilteredIndices.empty()) {
 		fInfoTime->SetText(fEvents.empty()
@@ -576,7 +657,6 @@ MainWindow::GoToAlarm()
 		_LoadClipInternal(c);
 	for (int i = 0; i < CAM_COUNT; i++)
 		fCamView[i]->SeekToMicros(local);
-	if (fPlaying) _Anchor();
 	_UpdateSliderFromPosition();
 	_UpdateTimeLabel();
 }
@@ -765,7 +845,6 @@ MainWindow::_TogglePlay()
 	} else {
 		float fps = fCamView[CAM_FRONT]->FrameRate();
 		if (fps <= 0) fps = 30.0f;
-		_Anchor();
 		fController->Start(fps, fSpeed);
 		fPlaying = true;
 		fPlayBtn->SetLabel(B_TRANSLATE("Pause"));
@@ -774,52 +853,41 @@ MainWindow::_TogglePlay()
 
 
 void
-MainWindow::_Anchor()
-{
-	fClockBaseSystem = system_time();
-	fClockBaseGlobal = _CurrentGlobalPosition();
-}
-
-
-void
 MainWindow::_OnTick()
 {
-	if (fCurrentEvent < 0) return;
-
-	bigtime_t dur = _EventDuration();
-
-	// Where the shared playback clock says we should be right now.
-	bigtime_t elapsed = system_time() - fClockBaseSystem;
-	bigtime_t target = fClockBaseGlobal + (bigtime_t)((double)elapsed * fSpeed);
-	if (target < 0) target = 0;
-
-	bool ended = false;
-	if (dur > 0 && target >= dur) {
-		target = dur;
-		ended = true;
+	// Advance every camera by exactly one frame per tick. Playback speed is
+	// applied by the tick rate (see PlaybackController), which keeps the four
+	// same-rate cameras frame-locked and, crucially, bounds decoding to the
+	// real frame rate instead of chasing the clips' unreliable timestamps.
+	bool anyAlive = false;
+	for (int i = 0; i < CAM_COUNT; i++) {
+		if (fCamView[i]->AdvanceFrame())
+			anyAlive = true;
 	}
 
-	bigtime_t local = 0;
-	int32 c = fEvents[fCurrentEvent].FindClipForGlobalTime(target, local);
-	if (c >= 0) {
-		if (c != fCurrentClip)
-			_LoadClipInternal(c);	// loads first frame of the new clip
-		for (int i = 0; i < CAM_COUNT; i++)
-			fCamView[i]->AdvanceToTime(local);
+	static int dbgTicks = 0;
+	if (getenv("TV_AUTOPLAY") && dbgTicks < 5) {
+		fprintf(stderr, "TICK %d: anyAlive=%d clip=%d frontPos=%lld\n",
+			dbgTicks++, anyAlive, (int)fCurrentClip,
+			(long long)fCamView[CAM_FRONT]->Position());
+	}
+
+	if (!anyAlive) {
+		// End of the current clip: move to the next one, loop, or stop.
+		if (fCurrentEvent >= 0
+			&& (size_t)(fCurrentClip + 1)
+				< fEvents[fCurrentEvent].clips.size()) {
+			_LoadClipInternal(fCurrentClip + 1);
+		} else if (fLoop) {
+			_SeekGlobal(0);
+		} else if (fPlaying) {
+			_TogglePlay();
+		}
 	}
 
 	if (!fSeeking)
 		_UpdateSliderFromPosition();
 	_UpdateTimeLabel();
-
-	if (ended) {
-		if (fLoop) {
-			_SeekGlobal(0);
-			_Anchor();
-		} else if (fPlaying) {
-			_TogglePlay();
-		}
-	}
 }
 
 
@@ -844,7 +912,6 @@ MainWindow::_OnSeekGlobal()
 	for (int i = 0; i < CAM_COUNT; i++)
 		fCamView[i]->SeekToMicros(local);
 
-	if (fPlaying) _Anchor();
 	_UpdateTimeLabel();
 	fSeeking = false;
 }
@@ -861,7 +928,6 @@ MainWindow::_OnSpeed()
 	msg->FindFloat("speed", &s);
 	fSpeed = s;
 	fSettings.speed = s;
-	if (fPlaying) _Anchor();	// re-anchor so speed change starts from now
 	fController->SetSpeed(s);
 }
 
@@ -1208,7 +1274,6 @@ MainWindow::_OnKeyDown(BMessage* msg)
 				if (c != fCurrentClip) _LoadClipInternal(c);
 				for (int i = 0; i < CAM_COUNT; i++)
 					fCamView[i]->SeekToMicros(local);
-				if (fPlaying) _Anchor();
 				_UpdateSliderFromPosition();
 				_UpdateTimeLabel();
 			}
@@ -1697,19 +1762,7 @@ MainWindow::MessageReceived(BMessage* msg)
 
 		case kMsgAbout:
 		{
-			BAlert* alert = new BAlert(B_TRANSLATE("About TeslaViewer"),
-				B_TRANSLATE("TeslaViewer for Haiku v1.0.0\n\n"
-				"Native viewer for Tesla Sentry and Dashcam clips.\n"
-				"4 cameras in sync, GPS map, alarm marker,\n"
-				"snapshots and 4-up MP4 export.\n\n"
-				"by atomozero\n"
-				"https://github.com/atomozero/TeslaViewer\n\n"
-				"This software may contain\n"
-				"traces of peanuts and LLM.\n\n"
-				"MIT License"),
-				B_TRANSLATE("OK"), NULL, NULL,
-				B_WIDTH_AS_USUAL, B_INFO_ALERT);
-			alert->Go();
+			(new AboutWindow())->Show();
 			break;
 		}
 

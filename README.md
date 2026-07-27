@@ -8,7 +8,20 @@ If TeslaViewer for Haiku saves you time, consider supporting development: [![Buy
 
 ## Screenshot
 
-![TeslaViewer v1.0](screenshots/TeslaViewer_V.1.0.png)
+![TeslaViewer v1.1](screenshots/TeslaViewer_V.1.1.png)
+
+## New in 1.1.0
+
+* Refreshed interface: a hero header with the app icon, a live status line
+  and a status dot, plus a bottom status bar showing the event count and the
+  watched folder
+* Custom **About** window with the app icon, version and a clickable project
+  link (replaces the plain alert)
+* **Preferences** and **Camera mapping** windows restyled with the same
+  header banner for a consistent look
+* Frame-accurate playback and seeking: position is derived from the frame
+  count and nominal frame rate, so it stays correct despite Tesla clips'
+  unreliable per-frame timestamps
 
 ## Features
 
@@ -27,6 +40,7 @@ If TeslaViewer for Haiku saves you time, consider supporting development: [![Buy
 * Snapshot the current camera frame as PNG
 * Export the 4 cameras of a clip into a single 2×2 MP4 via `ffmpeg`
 * Camera id remapping dialog (Tesla camera ids vary per firmware)
+* Preferences: default folder, snapshot/export destinations, export quality, tile-cache reset
 * Persisted preferences: last folder, window frame, default speed, camera map
 * No external dependencies beyond Haiku system libraries, `curl` and `ffmpeg`
 

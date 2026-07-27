@@ -1,5 +1,6 @@
 #include "PreferencesWindow.h"
 
+#include "HeaderView.h"
 #include "Messages.h"
 #include "Settings.h"
 
@@ -16,6 +17,7 @@
 #include <MenuItem.h>
 #include <Message.h>
 #include <Path.h>
+#include <SeparatorView.h>
 #include <TextControl.h>
 
 #include <cstdio>
@@ -91,36 +93,45 @@ PreferencesWindow::PreferencesWindow(BMessenger target, Settings* settings)
 	fQualityField = new BMenuField("quality",
 		B_TRANSLATE("Export quality:"), fQualityMenu);
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGroup(B_HORIZONTAL)
-			.Add(fPathCtrl)
-			.Add(new BButton("bp", B_TRANSLATE("Browse..."),
-				new BMessage(kMsgBrowsePath)))
-		.End()
-		.AddGroup(B_HORIZONTAL)
-			.Add(fSnapshotCtrl)
-			.Add(new BButton("bs", B_TRANSLATE("Browse..."),
-				new BMessage(kMsgBrowseSnap)))
-		.End()
-		.AddGroup(B_HORIZONTAL)
-			.Add(fExportCtrl)
-			.Add(new BButton("be", B_TRANSLATE("Browse..."),
-				new BMessage(kMsgBrowseExp)))
-		.End()
-		.Add(fQualityField)
-		.AddGroup(B_HORIZONTAL)
-			.Add(new BButton("clear", B_TRANSLATE("Clear map tile cache"),
-				new BMessage(kMsgClearCache)))
+	HeaderView* hero = new HeaderView(B_TRANSLATE("Preferences"), 64, 40, 18);
+	hero->SetSubtitle(B_TRANSLATE("Default folder, snapshot & export, "
+		"quality and cache"));
+	hero->SetShowDot(false);
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(hero)
+		.AddGroup(B_VERTICAL, B_USE_DEFAULT_SPACING)
+			.SetInsets(B_USE_WINDOW_INSETS)
+			.AddGroup(B_HORIZONTAL)
+				.Add(fPathCtrl)
+				.Add(new BButton("bp", B_TRANSLATE("Browse..."),
+					new BMessage(kMsgBrowsePath)))
+			.End()
+			.AddGroup(B_HORIZONTAL)
+				.Add(fSnapshotCtrl)
+				.Add(new BButton("bs", B_TRANSLATE("Browse..."),
+					new BMessage(kMsgBrowseSnap)))
+			.End()
+			.AddGroup(B_HORIZONTAL)
+				.Add(fExportCtrl)
+				.Add(new BButton("be", B_TRANSLATE("Browse..."),
+					new BMessage(kMsgBrowseExp)))
+			.End()
+			.Add(fQualityField)
+			.AddGroup(B_HORIZONTAL)
+				.Add(new BButton("clear", B_TRANSLATE("Clear map tile cache"),
+					new BMessage(kMsgClearCache)))
+				.AddGlue()
+			.End()
 			.AddGlue()
-		.End()
-		.AddGlue()
-		.AddGroup(B_HORIZONTAL)
-			.AddGlue()
-			.Add(new BButton("cancel", B_TRANSLATE("Cancel"),
-				new BMessage(kMsgCancel)))
-			.Add(new BButton("apply", B_TRANSLATE("Apply"),
-				new BMessage(kMsgApply)))
+			.Add(new BSeparatorView(B_HORIZONTAL))
+			.AddGroup(B_HORIZONTAL)
+				.AddGlue()
+				.Add(new BButton("cancel", B_TRANSLATE("Cancel"),
+					new BMessage(kMsgCancel)))
+				.Add(new BButton("apply", B_TRANSLATE("Apply"),
+					new BMessage(kMsgApply)))
+			.End()
 		.End();
 }
 

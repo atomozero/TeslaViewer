@@ -1,6 +1,7 @@
 #include "CameraMappingWindow.h"
 
 #include "Event.h"
+#include "HeaderView.h"
 #include "Messages.h"
 #include "Settings.h"
 
@@ -12,6 +13,7 @@
 #include <MenuField.h>
 #include <MenuItem.h>
 #include <Message.h>
+#include <SeparatorView.h>
 #include <StringView.h>
 
 #include <cstdio>
@@ -36,7 +38,14 @@ CameraMappingWindow::CameraMappingWindow(BMessenger target,
 	fTarget(target),
 	fIds(detectedIds)
 {
-	BLayoutBuilder::Group<> root(this, B_VERTICAL, B_USE_DEFAULT_SPACING);
+	HeaderView* hero = new HeaderView(B_TRANSLATE("Camera mapping"),
+		64, 40, 18);
+	hero->SetSubtitle(B_TRANSLATE("Match each Tesla camera id to a tile"));
+	hero->SetShowDot(false);
+
+	// Build the form into its own view, then stack it under the hero banner.
+	BView* body = new BView("body", 0);
+	BLayoutBuilder::Group<> root(body, B_VERTICAL, B_USE_DEFAULT_SPACING);
 	root.SetInsets(B_USE_WINDOW_INSETS);
 
 	BStringView* hint = new BStringView("hint",
@@ -76,12 +85,17 @@ CameraMappingWindow::CameraMappingWindow(BMessenger target,
 	}
 
 	root.AddGlue();
+	root.Add(new BSeparatorView(B_HORIZONTAL));
 	root.AddGroup(B_HORIZONTAL)
 		.AddGlue()
 		.Add(new BButton("cancel", B_TRANSLATE("Cancel"),
 			new BMessage(kMsgCancel)))
 		.Add(new BButton("ok", B_TRANSLATE("Apply"), new BMessage(kMsgOK)))
 	.End();
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(hero)
+		.Add(body);
 }
 
 
