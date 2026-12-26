@@ -90,7 +90,7 @@ The window opens on the last folder you used (default: `/boot/home/Desktop/Tesla
 
 Requires Haiku with GCC (C++17) and the following packages:
 
-- `ffmpeg6` for the 4-up MP4 export (from HaikuDepot)
+- `ffmpeg` for the 4-up MP4 export (package `ffmpeg6_tools` in HaikuDepot)
 - `curl` for downloading OSM tiles (already in Haiku base)
 - Standard system libraries (`libbe`, `libmedia`, `libtracker`, `libtranslation`)
 
@@ -164,7 +164,7 @@ Sample `event.json`:
 
 - Tesla Sentry videos **have no audio track** by design, the app does not play audio.
 - The `camera` field in `event.json` is a numeric id whose mapping changes per firmware. Use `File → Camera mapping...` to assign each id you see in your events to the right physical camera; the mapping is saved.
-- Export uses **MPEG-4** because `libx264` is not bundled with Haiku's `ffmpeg6`. The output plays everywhere; file size is roughly 2× compared to x264.
+- Export uses **MPEG-4** because `libx264` is not bundled with Haiku's `ffmpeg`. The output plays everywhere; file size is roughly 2× compared to x264.
 - OSM tile traffic is rate-limited by their [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/). The app caches every tile to disk and identifies itself with a proper `User-Agent`.
 
 ## Be careful

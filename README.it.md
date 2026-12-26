@@ -45,7 +45,7 @@ Vengono salvate in `~/config/settings/TeslaViewer`:
 ## Requisiti
 
 - **Haiku** (testato su hrev59783, x86_64).
-- `ffmpeg` (per l'export 4-up, pacchetto `ffmpeg6` da HaikuDepot).
+- `ffmpeg` (per l'export 4-up, pacchetto `ffmpeg6_tools` da HaikuDepot).
 - `curl` (per scaricare le tile OSM, già presente in Haiku base).
 - Toolchain `g++` con C++17.
 
@@ -159,7 +159,7 @@ Le tile OSM vengono scaricate da `https://tile.openstreetmap.org/{z}/{x}/{y}.png
 
 - I video Sentry Tesla **non contengono traccia audio**, l'app non riproduce audio (verificato con `ffprobe`).
 - La mappatura del campo `camera` di `event.json` è euristica: 0/6 sono affidabili (Front/Back), gli altri (5, 7…) variano e vanno calibrati con `File → Camera mapping...`.
-- L'export usa codec **MPEG-4** perché `libx264` non è incluso nel pacchetto `ffmpeg6` di Haiku. La qualità è buona ma il file è circa 2× rispetto a x264.
+- L'export usa codec **MPEG-4** perché `libx264` non è incluso in `ffmpeg` di Haiku. La qualità è buona ma il file è circa 2× rispetto a x264.
 - Le tile OSM rispettano la [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) (User-Agent identificativo, cache locale, traffico contenuto).
 - Tested with Sentry clips from firmware 2025–2026; il formato cartelle/JSON è quello attuale di Tesla.
 
