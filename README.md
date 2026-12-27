@@ -10,6 +10,11 @@ If TeslaViewer for Haiku saves you time, consider supporting development: [![Buy
 
 ![TeslaViewer v1.1](screenshots/TeslaViewer_V.1.1.png)
 
+## New in 1.1.2
+
+* The package can be installed again: it asked for `ffmpeg6`, a command that no
+  package provides, and now asks for `ffmpeg`
+
 ## New in 1.1.1
 
 * The playback slider now sits on its own row, spanning the full width of the
